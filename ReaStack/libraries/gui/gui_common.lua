@@ -59,6 +59,7 @@ function pop_themes_common()
   reaper.ImGui_PopFont(ctx)
 end
 
+REASTACK_TITLE_PAD = 1 -- [ReaStack] vertical padding of the title bar (ImGui's default is 3)
 function loop()
   push_themes_common()
     
@@ -75,7 +76,11 @@ function loop()
   end
   -- [ReaStack] the title bar can collapse the window (was NoCollapse) and has REAPER's own close button (was a custom 'x').
   -- A collapsed window returns visible = false, and then nothing may be drawn into it, so everything is inside "if visible".
+  -- [ReaStack] a lower title bar: its height is the font size plus twice the vertical frame padding at Begin
+  local fpx = reaper.ImGui_GetStyleVar(ctx, reaper.ImGui_StyleVar_FramePadding())
+  reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_FramePadding(), fpx, REASTACK_TITLE_PAD)
   visible, open = reaper.ImGui_Begin(ctx, window_data.imgui_title or window_data.title, true)
+  reaper.ImGui_PopStyleVar(ctx)
   if reasnap_project_identity then -- [ReaStack] ReaSnap Close All
     local now = reaper.time_precise()
     if now - reasnap_closecheck_last >= 0.25 then
@@ -98,9 +103,9 @@ function loop()
       reaper.ImGui_PushFont(ctx, reastack_small_font)
       local lw, lh = reaper.ImGui_CalcTextSize(ctx, label)
       reaper.ImGui_PopFont(ctx)
-      local th = reaper.ImGui_GetFrameHeight(ctx)
+      local th = reaper.ImGui_GetFontSize(ctx) + 2 * REASTACK_TITLE_PAD -- the height of the title bar
       reaper.ImGui_DrawList_AddTextEx(reaper.ImGui_GetForegroundDrawList(ctx), reastack_small_font, reastack_small_size,
-        wx + ww - lw - 28, wy + (th - lh) * 0.5, 0x8C8C8CFF, label)
+        wx + ww - lw - 28, wy + (th - lh) * 0.5 + 1, 0x8C8C8CFF, label)
     end
 
     reset_scroll()
