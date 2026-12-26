@@ -6,9 +6,9 @@ ReaStack changes the selected items in the arrange by a stack of modifiers. A mo
 
 ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). The stack, the modifiers, the command language and the Builder are his work. ReaStack adds:
 
-- **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse and Pitch Ramp got MIDI versions.
+- **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapter "Volume").
+- **Per Item or over the Whole selection.** Volume and Transpose can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume" and "Transpose").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -137,6 +137,22 @@ The curve becomes the preset Curve. Range (dB, also negative) sets how far it go
 
 The velocities of the notes change, note by note, in both modes. A Fade Out goes down to velocity 1; a Fade In starts a little above silence (a note right at the start keeps 15% of its velocity). For ramps and curves one dB is about 3 velocity steps. Flat changes the item volume; Click guard works on audio only.
 
+## Transpose
+
+Transpose works like Volume: added per Item (I, dark green) or over the Whole selection (W, dark red), switched with a right-click on its header, with presets and curves from ReaCat.
+
+| Preset | Per Item | Whole selection |
+|---|---|---|
+| Flat | The same number of semitones on every item. | The same. |
+| Ramp up, Ramp down | A glide up or down by the Range inside each item. | A rise or fall from item to item: the first item stays as it is, the next ones change step by step. |
+| Curve | A curve from ReaCat inside each item. | A curve from ReaCat over the passage, in steps; the first item stays as it is. |
+
+- **Semitones or Ratio.** With Ratio the amount is a factor that multiplies the frequencies, typed as a number or a fraction: 3/2 is a fifth up, 2 an octave up, 0.5 an octave down, 5/4 a pure major third. The grey text beside it gives the same amount in semitones. Ramps and curves then go from 1 to the Range factor in equal steps of frequency: with 2 over four items the factors are 1, 1.25, 1.5 and 1.75 (in Hz: 1000, 1250, 1500, 1750 for a 1000 Hz tone), so the steps get smaller in semitones as the pitch rises, as in the harmonic series. A Range below 1 goes down the same way (0.5: 1, 0.875, 0.75, 0.625).
+- **Semitones only** (on by default, Semitones mode): every value is rounded to whole semitones. A glide per Item then moves in semitone steps.
+- **Rate (pitch and speed)**: on audio items the playback rate changes instead of the pitch, so the sound gets faster when it goes up, as on tape. Offered for Flat and for the Whole selection; a glide per Item always changes the pitch only.
+- Per Item, ramps and curves write a take pitch envelope on each audio item. On MIDI items they move the notes, by whole semitones, from where each note starts.
+- Flat and the Whole selection change the take pitch, also on MIDI items.
+
 ## The modifiers
 
 A modifier says (A) when it works on audio items only and (A/M) when it works on audio and MIDI items. Hover over a modifier for a note on what it does on MIDI. Modifiers of your own (Builder) have no label.
@@ -152,8 +168,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 
 | Modifier | What it does |
 |---|---|
-| Pitch Ramp (Rate) (A/M) | Audio: the playback rate goes up or down from item to item (pitch and speed). MIDI: each next item is transposed a little further; the speed stays. |
-| Transpose (A/M) | Transposes the takes, -12 to 12 semitones. |
+| Transpose (A/M) | Pitch with presets (Flat, Ramp up, Ramp down) and curves, per Item or over the Whole selection (chapter "Transpose"). |
 
 ### Cut
 

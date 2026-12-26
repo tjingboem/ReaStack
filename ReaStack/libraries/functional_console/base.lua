@@ -63,6 +63,7 @@ local grammar_table = {
   ["sf"]  = {func = select_first},
   ["ten"] = {func = tension, args = {"num"}},
   ["v"]   = {func = volume, args = {"num"}},
+  ["trs"] = {func = transpose_shape, args = {"num", "num", "num", "num", "num", "num", "str", "num"}}, -- [ReaStack] Transpose with presets, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},

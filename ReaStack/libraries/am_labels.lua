@@ -8,8 +8,8 @@ local AUDIO_ONLY = {
 }
 local PARTLY = { -- A/M, with a note on what happens on MIDI items
   ['Volume'] = 'Presets: Flat, Fade In, Fade Out, Swell, Ramp up, Ramp down, Click guard, or a curve from ReaCat.\nItem: each item on its own (smooth). Whole: over all selected items of a track (steps).\nRight-click the header to switch.\nMIDI: the velocities of the notes change (Flat: the item volume; Click guard: audio only).',
+  ['Transpose'] = 'Presets: Flat, Ramp up, Ramp down, or a curve from ReaCat.\nItem: each item on its own (ramps and curves glide inside each audio item). Whole: over all selected items of a track (steps).\nRight-click the header to switch.\nMIDI: the take pitch (Flat, Whole); per Item ramps and curves move the notes.',
   ['Reverse'] = 'On a MIDI item the notes and controllers are mirrored in time.',
-  ['Pitch Ramp (Rate)'] = 'Audio: the playback rate goes up or down from item to item (pitch and speed).\nMIDI: each next item is transposed a little further (the speed stays).',
   ['Beat Chopper'] = 'On MIDI items its Fade Out lowers the velocities.',
   ['Snare Roll Builder'] = 'On MIDI items its Pitch transposes; its small Fade works on audio only.',
   ['Delay Builder'] = 'On MIDI items its Pitch transposes (the speed stays).',
@@ -19,7 +19,7 @@ local TESTED = { -- the factory modifiers checked on MIDI items; user modifiers 
   ['Invert Selection']=1, ['Mute']=1, ['Nudge (Beats)']=1, ['Nudge (Seconds)']=1, ['Pattern Selection']=1, ['Repeat']=1,
   ['Select All']=1, ['Select First']=1, ['Select Last']=1, ['Select Muted Items']=1, ['Select Only At']=1, ['Select Random']=1,
   ['Select at']=1, ['Set Length (Beats)']=1, ['Set Length (Ratio)']=1, ['Set Length (Seconds)']=1, ['Shuffle Items']=1,
-  ['Split']=1, ['Stutter']=1, ['Tag']=1, ['Take Offset (Seconds)']=1, ['Tension']=1, ['Transpose']=1,
+  ['Split']=1, ['Stutter']=1, ['Tag']=1, ['Take Offset (Seconds)']=1, ['Tension']=1,
   
 }
 local function trim(s) return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end

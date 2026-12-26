@@ -18,15 +18,18 @@ https://forum.cockos.com/showthread.php?t=266975
 - A generated script (Copy > as script) loads ReaStack from wherever it is installed (was a fixed BirdBird path).
 
 - Seed: every random choice follows one number that can be typed and is kept (also in saved stacks and generated scripts).
-- (A) or (A/M) after the names; MIDI versions of Reverse and Pitch Ramp.
+- (A) or (A/M) after the names; a MIDI version of Reverse.
 - Order numbers in a circle on the stack headers.
 - Steps: every Apply is kept on the group of items it made; Back, Forward and a list go to any step.
 - ReaSnap: Launcher, Close All, window number, S reopens the last Apply; " + ReaStack" in the take names.
 - Volume: the one level modifier, with presets (Flat, Fade In, Fade Out, Swell, Ramp up, Ramp down, Click guard)
   and curves from ReaCat (Latest or the picker; `ReaCat.lua` and `ReaCatPicker.lua` from tjingboem/ReaCat),
   per Item or over the Whole selection (green I / red W in the list, dark green / dark red headers, right-click
-  a header to switch). Fade Out, Volume Ramp, Small Fade Out and Fade Out (Selection) left the list; saved stacks
+  a header to switch). Fade Out, Volume Ramp, Small Fade Out, Fade Out (Selection) and (with Transpose) Pitch Ramp left the list; saved stacks
   that hold them still run.
+- Transpose the same way: presets Flat, Ramp up, Ramp down and ReaCat curves, per Item (a glide: take pitch envelope;
+  MIDI notes move) or over the Whole selection (steps), Semitones only, Rate (pitch and speed); amounts in semitones or as a Ratio (a factor such as 3/2;
+  ramps in equal steps of frequency).
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).
 - Manual: `doc/ReaStack.odt` (source `doc/ReaStack_Manual.md`, built with `tools/make_manual.py`).
 

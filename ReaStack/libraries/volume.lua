@@ -124,6 +124,16 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'transpose' then
+    local p = num(ct.preset, 1)
+    if p == 2 then return function(x) return x end end
+    if p == 3 then return function(x) return 1 - x end end
+    if p == 4 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return v[#v] end
+      return v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i) end end end
+    return nil
+  end
   local p, pct = num(ct.preset, 1), math.max(0.001, math.min(100, num(ct.pct, 10)) / 100)
   local fs = ct.whole and 0 or num(ct.fshape, 0)
   if p == 2 then return function(x) return fade_course(fs, x / pct, false) end end
@@ -164,6 +174,39 @@ local function draw_preview(ct)
   end
   reaper.ImGui_Dummy(ctx, w, h)
   return true
+end
+
+-- the small picture with Latest and ReaCat... at its right; a curve taken becomes preset curve_preset. Returns true when taken.
+local function curve_row(ct, curve_preset)
+  local changed = false
+  if draw_preview(ct) then reaper.ImGui_SameLine(ctx, 0, 8) end
+  if ReaCatRx then
+    local taken
+    if reaper.ImGui_Button(ctx, 'Latest') then
+      local t, why = ReaCatRx.Picker.takeLatest({ kind = 'curve' })
+      if t then taken = t else ct.msg = why end
+    end
+    reaper.ImGui_SameLine(ctx)
+    if reaper.ImGui_Button(ctx, 'ReaCat...') then reaper.ImGui_OpenPopup(ctx, '##rs_reacat') end
+    local t2 = ReaCatRx.Picker.popup(ctx, ReaCatRx.st, '##rs_reacat', { kind = 'curve', width = 680, noRange = true })
+    if t2 then taken = t2 end
+    if taken then
+      local s = sample_entry(taken.entry)
+      if s then
+        ct.curve = s
+        ct.curve_name = tostring(taken.entry.name or 'curve')
+        ct.preset = curve_preset
+        ct.msg = nil
+        changed = true
+      else
+        ct.msg = 'that curve has fewer than 2 points'
+      end
+    end
+    if ct.msg then reaper.ImGui_SameLine(ctx); reaper.ImGui_TextDisabled(ctx, ct.msg) end
+  else
+    reaper.ImGui_TextDisabled(ctx, 'ReaCat.lua / ReaCatPicker.lua missing')
+  end
+  return changed
 end
 
 function VolumeCtl.draw(c)
@@ -217,33 +260,7 @@ function VolumeCtl.draw(c)
   end
 
   -- the picture, with Latest and ReaCat... at its right (a curve from ReaCat: the newest, or pick one)
-  if draw_preview(ct) then reaper.ImGui_SameLine(ctx, 0, 8) end
-  if ReaCatRx then
-    local taken
-    if reaper.ImGui_Button(ctx, 'Latest') then
-      local t, why = ReaCatRx.Picker.takeLatest({ kind = 'curve' })
-      if t then taken = t else ct.msg = why end
-    end
-    reaper.ImGui_SameLine(ctx)
-    if reaper.ImGui_Button(ctx, 'ReaCat...') then reaper.ImGui_OpenPopup(ctx, '##rs_reacat') end
-    local t2 = ReaCatRx.Picker.popup(ctx, ReaCatRx.st, '##rs_reacat', { kind = 'curve', width = 680, noRange = true })
-    if t2 then taken = t2 end
-    if taken then
-      local s = sample_entry(taken.entry)
-      if s then
-        ct.curve = s
-        ct.curve_name = tostring(taken.entry.name or 'curve')
-        ct.preset = 8
-        ct.msg = nil
-        changed = true
-      else
-        ct.msg = 'that curve has fewer than 2 points'
-      end
-    end
-    if ct.msg then reaper.ImGui_SameLine(ctx); reaper.ImGui_TextDisabled(ctx, ct.msg) end
-  else
-    reaper.ImGui_TextDisabled(ctx, 'ReaCat.lua / ReaCatPicker.lua missing')
-  end
+  if curve_row(ct, 8) then changed = true end
   return changed
 end
 
@@ -266,4 +283,93 @@ function set_mod_whole(mod, whole)
   ct.whole = whole
   if ct.type == 'volume' then ct.pct = VolumeCtl.pct_default(num(ct.preset, 1), whole) end
   return true
+end
+
+-- [ReaStack] Transpose (27 Dec 2026): presets Flat, Ramp up, Ramp down, Curve; per Item or Whole (command "trs",
+-- transpose_shape() in basic_commands.lua)
+TransposeCtl = {}
+local T_NAMES = { 'Flat', 'Ramp up', 'Ramp down', 'Curve' }
+
+function TransposeCtl.new_control()
+  return { type = 'transpose', label = 'Transpose', iw = true, whole = false, preset = 1, st = 0, range = 12, rate = false, snap = true,
+           unit = 0, factor = '3/2', rfactor = '2', curve = nil, curve_name = nil }
+end
+
+function TransposeCtl.reset(ct)
+  local whole, curve, name, unit = ct.whole, ct.curve, ct.curve_name, ct.unit
+  for k, v in pairs(TransposeCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name, ct.unit = whole, curve, name, unit
+end
+
+-- a factor typed as a number or a fraction ("1.5", "3/2"); nil when it is not one
+function parse_factor(t)
+  t = tostring(t or ''):gsub('%s', '')
+  local a, b = t:match('^([%d%.]+)/([%d%.]+)$')
+  local v = a and (tonumber(a) and tonumber(b) and tonumber(b) ~= 0 and tonumber(a) / tonumber(b)) or tonumber(t)
+  if v and v > 0 then return v end
+  return nil
+end
+
+function TransposeCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  local ratio = num(ct.unit, 0) == 1
+  local st = ratio and (parse_factor(ct.factor) or 1) or num(ct.st, 0)
+  local range = ratio and (parse_factor(ct.rfactor) or 1) or num(ct.range, 12)
+  return string.format('%s %d %d %s %s %d %d %s %d', c.cmd or 'trs', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.6f', st), string.format('%.6f', range), ct.rate and 1 or 0, (ct.snap ~= false) and 1 or 0, curve, ratio and 1 or 0)
+end
+
+function TransposeCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or T_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Flat') then
+    for i = 1, #T_NAMES do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  -- Semitones or Ratio (a factor that multiplies the frequencies)
+  local ratio = num(ct.unit, 0) == 1
+  reaper.ImGui_SameLine(ctx, 0, 12)
+  if reaper.ImGui_RadioButton(ctx, 'Semitones', not ratio) then ct.unit = 0; ratio = false; changed = true end
+  reaper.ImGui_SameLine(ctx)
+  if reaper.ImGui_RadioButton(ctx, 'Ratio', ratio) then ct.unit = 1; ratio = true; changed = true end
+  local p = ct.preset
+  if ratio then
+    local key = (p == 1) and 'factor' or 'rfactor'
+    reaper.ImGui_SetNextItemWidth(ctx, 120)
+    local r, t = reaper.ImGui_InputText(ctx, (p == 1) and 'Factor (1.5 or 3/2)' or 'Range (factor, 2 or 3/2)', tostring(ct[key] or ''))
+    if r then ct[key] = t; if parse_factor(t) then changed = true end end
+    local f = parse_factor(ct[key])
+    reaper.ImGui_SameLine(ctx)
+    reaper.ImGui_TextDisabled(ctx, f and string.format('= %+.2f semitones', 12 * math.log(f, 2)) or 'not a factor')
+  else
+    if p == 1 then
+      rv, ct.st = reaper.ImGui_SliderDouble(ctx, 'Semitones', num(ct.st, 0), -24, 24, (ct.snap ~= false) and '%.0f' or '%.2f')
+    elseif p == 2 or p == 3 then
+      rv, ct.range = reaper.ImGui_SliderDouble(ctx, 'Range (semitones)', num(ct.range, 12), 0, 24, '%.1f')
+    else
+      rv, ct.range = reaper.ImGui_SliderDouble(ctx, 'Range (semitones)', num(ct.range, 12), -24, 24, '%.1f')
+    end
+    changed = changed or rv
+    local snap = ct.snap ~= false
+    rv, snap = reaper.ImGui_Checkbox(ctx, 'Semitones only', snap)
+    if rv then ct.snap = snap; changed = true end
+  end
+  local glide = (not ct.whole) and p ~= 1 -- per Item, ramps and curves glide (take pitch envelope): rate does not apply
+  if not glide then
+    if not ratio then reaper.ImGui_SameLine(ctx, 0, 12) end
+    rv, ct.rate = reaper.ImGui_Checkbox(ctx, 'Rate (pitch and speed)', ct.rate == true)
+    changed = changed or rv
+  end
+  if curve_row(ct, 4) then changed = true end
+  return changed
 end

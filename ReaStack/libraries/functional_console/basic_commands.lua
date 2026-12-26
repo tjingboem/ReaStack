@@ -913,3 +913,127 @@ function volume_shape(whole, preset, db, pct, range, fshape, curve)
     end
   end
 end
+
+-- [ReaStack] Transpose (27 Dec 2026): presets 1 Flat, 2 Ramp up, 3 Ramp down, 4 Curve (from ReaCat), per Item or over the
+-- Whole selection, like Volume. Command: trs <whole 0|1> <preset> <semitones> <range> <rate 0|1> <snap 0|1> <curve>
+-- Flat and Whole change the take pitch (Rate: the playback rate, pitch and speed together, on audio items); Whole gives each
+-- item one value from where it starts in its track's passage (the first item stays). Per Item, ramps and curves glide inside
+-- each audio item (a take pitch envelope) and move the notes of a MIDI item (whole semitones, by note start).
+-- Command since 27 Dec: trs ... <curve> <unit 0 semitones | 1 ratio>
+local function trs_apply(item, st, rate)
+  local take = reaper.GetActiveTake(item)
+  if not take or st == 0 then return end
+  if rate and not reaper.TakeIsMIDI(take) then
+    reaper.SetMediaItemTakeInfo_Value(take, 'B_PPITCH', 0)
+    reaper.SetMediaItemTakeInfo_Value(take, 'D_PLAYRATE', reaper.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE') * 2 ^ (st / 12))
+  else
+    reaper.SetMediaItemTakeInfo_Value(take, 'D_PITCH', reaper.GetMediaItemTakeInfo_Value(take, 'D_PITCH') + st)
+  end
+end
+
+local function trs_pitch_envelope(item, fn_st, steps) -- steps: whole semitones, held until the next (square points)
+  local take = reaper.GetActiveTake(item)
+  if not take then return end
+  local env = reaper.GetTakeEnvelopeByName(take, 'Pitch')
+  if not env then
+    local keep = get_selected_items()
+    reaper.SelectAllMediaItems(0, false)
+    reaper.SetMediaItemSelected(item, true)
+    reaper.Main_OnCommand(41612, 0) -- Take: Toggle take pitch envelope
+    reaper.SelectAllMediaItems(0, false)
+    for i = 1, #keep do if reaper.ValidatePtr(keep[i], 'MediaItem*') then reaper.SetMediaItemSelected(keep[i], true) end end
+    env = reaper.GetTakeEnvelopeByName(take, 'Pitch')
+    if not env then return end
+  end
+  local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+  local rate = reaper.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE')
+  if rate <= 0 then rate = 1 end
+  local mode = reaper.GetEnvelopeScalingMode(env)
+  reaper.DeleteEnvelopePointRange(env, -1, l * rate + 1)
+  local N = 32
+  for i = 0, N do
+    local x = i / N
+    reaper.InsertEnvelopePoint(env, x * l * rate, reaper.ScaleToEnvelopeMode(mode, fn_st(x)), steps and 1 or 0, 0, false, true)
+  end
+  reaper.Envelope_SortPoints(env)
+end
+
+local function trs_move_notes(take, fn_st, t0, t1)
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local _, _, _, sp, _, _, pitch = reaper.MIDI_GetNote(take, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    if t >= t0 - 1e-9 and t < t1 then
+      local np = math.max(0, math.min(127, pitch + math.floor(fn_st(t) + 0.5)))
+      reaper.MIDI_SetNote(take, k, nil, nil, nil, nil, nil, np, nil, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+-- unit 1 = Ratio (his wish, 27 Dec 2026: transposing is multiplying the frequencies): Flat takes a factor (1.5 = a fifth up,
+-- 0.5 = an octave down); ramps and curves go from 1 to the Range factor in equal steps of frequency (2: 1, 1.25, 1.5, 1.75;
+-- 0.5: 1, 0.875, 0.75, 0.625).
+function transpose_shape(whole, preset, st, range, rate, snap, curve, unit)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  st, range = tonumber(st) or 0, tonumber(range) or 0
+  rate, snap = (tonumber(rate) or 0) == 1, (tonumber(snap) or 0) == 1
+  local ratio = (tonumber(unit) or 0) == 1
+  if ratio then snap = false end
+  local function sn(v) if snap then return math.floor(v + 0.5) end return v end
+  local function semis(f) if not f or f <= 0 then return 0 end return 12 * math.log(f, 2) end
+  -- d = how far the curve is from its start (-1..1), as semitones. Ratio: towards the Range factor in equal steps of
+  -- frequency (1 + d x (Range - 1), also for a Range below 1); the other way (a curve below its start) the mirror image
+  -- in ratio, so the factor never reaches 0.
+  local function amount(d)
+    if not ratio then return d * range end
+    local Rg = (range > 0) and range or 1
+    local f
+    if d >= 0 then f = 1 + d * (Rg - 1)
+    elseif Rg >= 1 then f = 1 / (1 - d * (Rg - 1))
+    else f = 1 - d * (1 / Rg - 1) end
+    return semis(f)
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+
+  if preset == 1 then
+    local flat = ratio and semis(st) or st
+    for i = 1, #items do trs_apply(items[i], sn(flat), rate) end
+    return
+  end
+
+  local fn = (preset == 2) and function(x) return x end or (preset == 3) and function(x) return 1 - x end
+          or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn then return end
+  local c0 = fn(0)
+
+  if not whole then
+    for i = 1, #items do
+      local item = items[i]
+      local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+      local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+      local mt = midi_take(item)
+      if mt then
+        trs_move_notes(mt, function(t) return amount(fn((t - p) / math.max(l, 1e-9)) - c0) end, p, p + l)
+      else
+        trs_pitch_envelope(item, function(x) return sn(amount(fn(x) - c0)) end, snap)
+      end
+    end
+    return
+  end
+
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    local s, e = vol_span(its)
+    local span = e - s
+    if span > 0 then
+      for i = 1, #its do
+        local p = reaper.GetMediaItemInfo_Value(its[i], 'D_POSITION')
+        trs_apply(its[i], sn(amount(fn((p - s) / span) - c0)), rate)
+      end
+    end
+  end
+end
