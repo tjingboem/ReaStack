@@ -38,6 +38,25 @@ window_data = {}
 window_data.ctx = 'ReaStack'
 window_data.style = 'main'
 window_data.title = 'ReaStack'
+
+-- [ReaStack] ReaSnap: what the Launcher hands over (instance number, project identity, settings for S), read once and
+-- cleared at once, as in the other tools
+reasnap_instance_number, reasnap_project_identity, reasnap_pending = nil, nil, nil
+reasnap_launch_time, reasnap_closecheck_last = reaper.time_precise(), 0
+do
+  local ns = 'ReaSculpt_Registry'
+  local num = reaper.GetExtState(ns, 'pending_ReaStack_instance_number')
+  if num ~= '' then reasnap_instance_number = tonumber(num); reaper.SetExtState(ns, 'pending_ReaStack_instance_number', '', false) end
+  local pid = reaper.GetExtState(ns, 'pending_ReaStack_project_identity')
+  if pid ~= '' then reasnap_project_identity = pid; reaper.SetExtState(ns, 'pending_ReaStack_project_identity', '', false) end
+  local pend = reaper.GetExtState(ns, 'pending_ReaStack_settings')
+  if pend ~= '' then reasnap_pending = pend; reaper.SetExtState(ns, 'pending_ReaStack_settings', '', false) end
+end
+-- One ReaStack window per action: launched again while it runs (as S on the Launcher does), the running window closes
+-- and the new one opens with what was handed over (was: REAPER's "ReaScript task control" question, which swallowed S)
+if reaper.set_action_options then reaper.set_action_options(1 | 2) end
+if reasnap_instance_number then window_data.title = 'ReaStack #' .. reasnap_instance_number end
+window_data.imgui_title = window_data.title .. '###ReaStack' -- the same window, whatever the number
 function p(msg) reaper.ShowConsoleMsg(tostring(msg)..'\n')end
 dofile(reaper.GetResourcePath() .. '/Scripts/ReaTeam Extensions/API/imgui.lua')('0.6')
 function debug_print(msg) if settings.debug_mode then reaper.ShowConsoleMsg(tostring(msg)..'\n') end end
@@ -59,6 +78,14 @@ reaper_do_file('libraries/drawing/waveform_peaks.lua')
 reaper_do_file('libraries/gui/gui_main.lua')
 reaper_do_file('libraries/gui/gui.lua')
 window_data.frame = item_modifiers_frame
+
+-- [ReaStack] S on the ReaSnap Launcher: reopen the last Apply of the selected items' group (decided 26 Dec 2026):
+-- the group goes back to the step before that Apply and the stack is loaded with its seed, so the same result is
+-- previewed and every slider move changes that Apply. Done at the first frame (reastack_open_pending in gui_main.lua).
+if reasnap_pending then
+  local ok, st = pcall(json.decode, reasnap_pending)
+  if ok and type(st) == 'table' and type(st.stack) == 'table' then reastack_open_pending = st end
+end
 
 
 reaper_do_file('libraries/gui/gui_common.lua')

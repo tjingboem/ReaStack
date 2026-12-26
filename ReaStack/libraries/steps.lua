@@ -189,10 +189,30 @@ function S.record(initial, results, stack, seed)
     end
     for _, it in ipairs(valid_results) do r.GetSetMediaItemInfo_String(it, S.KEY, gid, true) end
   end
+  -- the take names get " + ReaStack", as with the other tools (once)
+  for _, it in ipairs(valid_results) do
+    local tk = r.GetActiveTake(it)
+    if tk then
+      local _, nm = r.GetSetMediaItemTakeInfo_String(tk, 'P_NAME', '', false)
+      if not nm:find('+ ReaStack', 1, true) then
+        r.GetSetMediaItemTakeInfo_String(tk, 'P_NAME', (nm ~= '' and (nm .. ' ') or '') .. '+ ReaStack', true)
+      end
+    end
+  end
   local stack_txt = ''
   if json and stack then
     local ok, s = pcall(json.encode, stack)
     if ok then stack_txt = S.b64enc(s) end
+  end
+  -- ReaSnap: the items this Apply made carry what made it (P_EXT ReaStack_ItemSettings, "b64:" + base64 of JSON
+  -- {gid, stack, seed}, the format of ReaSnap's other tools), so S on the Launcher can reopen this Apply
+  if json and stack then
+    local clean_stack = deepcopy and deepcopy(stack) or stack
+    if strip_display_id_from_stack and clean_stack ~= stack then strip_display_id_from_stack(clean_stack) end
+    local ok, payload = pcall(json.encode, { gid = gid, stack = clean_stack, seed = seed })
+    if ok then
+      for _, it in ipairs(valid_results) do r.GetSetMediaItemInfo_String(it, 'P_EXT:ReaStack_ItemSettings', 'b64:' .. S.b64enc(payload), true) end
+    end
   end
   h.steps[#h.steps + 1] = { kind = 'apply', t = os.time(), label = stack_label(stack), seed = tostring(seed or ''),
                             stack = stack_txt, items = enc_items(S.snap_items(S.members(gid))) }
@@ -268,6 +288,19 @@ function S.go(gid, i)
   r.PreventUIRefresh(-1)
   r.UpdateArrange()
   r.Undo_EndBlock2(0, 'ReaStack: go to step', -1)
+end
+
+-- S on the ReaSnap Launcher: put the group back to the step before its last Apply and select its items, so the window
+-- can load that Apply's stack and preview it again. Hand edits made since are kept as a step first (by S.go).
+-- Returns true when the group is ready for the stack.
+function S.reopen_last_apply(gid)
+  local h = gid and S.read(gid)
+  if not h then return false end
+  local k = h.pos
+  while k > 1 and h.steps[k].kind ~= 'apply' do k = k - 1 end
+  if k <= 1 then return false end
+  S.go(gid, k - 1)
+  return true
 end
 
 -- the Steps row; busy = a stack is being previewed (then going to a step would mix with it)

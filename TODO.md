@@ -71,5 +71,5 @@ Which actions are better as an automation item (non-destructive, editable, can t
 ## Plan steps still open
 
 4. Steps: built 26 Dec (libraries/steps.lua), his test pending.
-5. ReaSnap: Launcher, Close All, window number, S.
+5. ReaSnap: done 26 Dec (Launcher row + icon, Close All, numbering, S reopens the last Apply, + ReaStack in take names).
 6. Manual and Michaela entry.

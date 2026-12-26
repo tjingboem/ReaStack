@@ -204,6 +204,20 @@ local last_sel_tracks = {}
 function item_modifiers_frame()
   load_stack = false
   exec = false 
+
+  -- [ReaStack] S from the ReaSnap Launcher: reopen the last Apply (see ReaStack.lua)
+  if reastack_open_pending then
+    local st = reastack_open_pending
+    reastack_open_pending = nil
+    if ReaStackSteps and ReaStackSteps.reopen_last_apply(st.gid) then
+      if st.seed then ext_set_seed(st.seed) end
+      ext_clear()
+      ext_reset()
+      modifier_stack = st.stack
+      exec = true
+      focus_filter = true
+    end
+  end
   
   
   local modifier_menu_size = 212 -- [ReaStack] was 154: room for (A), (M), (A/M) after the names

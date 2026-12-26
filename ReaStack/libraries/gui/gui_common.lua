@@ -75,7 +75,19 @@ function loop()
   end
   -- [ReaStack] the title bar can collapse the window (was NoCollapse) and has REAPER's own close button (was a custom 'x').
   -- A collapsed window returns visible = false, and then nothing may be drawn into it, so everything is inside "if visible".
-  visible, open = reaper.ImGui_Begin(ctx, window_data.title, true)
+  visible, open = reaper.ImGui_Begin(ctx, window_data.imgui_title or window_data.title, true)
+  if reasnap_project_identity then -- [ReaStack] ReaSnap Close All
+    local now = reaper.time_precise()
+    if now - reasnap_closecheck_last >= 0.25 then
+      reasnap_closecheck_last = now
+      local raw = reaper.GetExtState('ReaSculpt_Registry', 'close_ReaStack_signal')
+      if raw ~= '' then
+        local sp, st = raw:match('^(.-)|([%d%.]+)$')
+        st = tonumber(st)
+        if sp == reasnap_project_identity and st and st > reasnap_launch_time then open = false end
+      end
+    end
+  end
   if visible then
     window_is_docked = reaper.ImGui_IsWindowDocked(ctx)
     local dock_id = reaper.ImGui_GetWindowDockID(ctx)
