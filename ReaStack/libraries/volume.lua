@@ -1,0 +1,257 @@
+-- @noindex
+-- [ReaStack] Volume (27 Dec 2026): the control of the Volume modifier (presets, Item / Whole, a curve from ReaCat).
+-- The work itself is volume_shape() in functional_console/basic_commands.lua (command "vol").
+-- A modifier can be added per Item or over the Whole selection when one of its controls has iw = true; the mode is
+-- control.whole. Item headers are dark green, Whole headers dark red.
+
+VolumeCtl = {}
+
+local NAMES = { 'Flat', 'Fade In', 'Fade Out', 'Swell', 'Ramp up', 'Ramp down', 'Click guard', 'Curve' }
+local FADE_SHAPES = { 'Linear', 'Fast start', 'Slow start', 'Fast start (steep)', 'Slow start (steep)', 'S-curve', 'S-curve (steep)' }
+local SAMPLES = 33
+
+-- ReaCat: the catalogue core and the picker, loaded with the native ImGui functions (ReaStack runs under the 0.6 shim,
+-- the picker is written for the current API)
+local ReaCatRx = (function()
+  local src = debug.getinfo(1, 'S').source
+  local dir = (src:match('^@(.*)$') or ''):match('^(.*[/\\])') or ''
+  local native = setmetatable({}, { __index = function(_, k)
+    if type(k) == 'string' and k:sub(1, 6) == 'ImGui_' then return reaper['__' .. k] or reaper[k] end
+    return reaper[k]
+  end })
+  local env = setmetatable({ reaper = native }, { __index = _G })
+  local function load_with_env(file)
+    local f = io.open(dir .. file, 'r'); if not f then return nil end
+    local code = f:read('*a'); f:close()
+    local chunk = load(code, '@' .. dir .. file, 't', env)
+    if not chunk then return nil end
+    local ok, mod = pcall(chunk)
+    if ok and type(mod) == 'table' then return mod end
+    return nil
+  end
+  local Cat = load_with_env('ReaCat.lua')
+  if not Cat then return nil end
+  package.loaded['ReaCat'] = Cat
+  local Picker = load_with_env('ReaCatPicker.lua')
+  if not Picker then return nil end
+  return { Cat = Cat, Picker = Picker, st = Picker.new() }
+end)()
+
+function VolumeCtl.pct_default(preset, whole)
+  if whole then return 100 end
+  if preset == 2 then return 5 elseif preset == 3 then return 10 end
+  return 100
+end
+
+function VolumeCtl.new_control()
+  return { type = 'volume', label = 'Volume', iw = true, whole = false, preset = 1, db = 0, pct = 10, range = 12, fshape = 0,
+           curve = nil, curve_name = nil }
+end
+
+function VolumeCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(VolumeCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+  ct.pct = VolumeCtl.pct_default(ct.preset, ct.whole)
+end
+
+local function num(v, d) v = tonumber(v); if v == nil then return d end return v end
+
+function VolumeCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %s %s %d %s', c.cmd or 'vol', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.3f', num(ct.db, 0)), string.format('%.3f', num(ct.pct, 10)), string.format('%.3f', num(ct.range, 12)),
+    num(ct.fshape, 0), curve)
+end
+
+-- a ReaCat entry (points t, v, shape 0 line / 1 step / 2 S / 3 fast start / 4 fast end / 5 cubic c1 c2) as SAMPLES values 0..1
+local function sample_entry(entry)
+  local pts = {}
+  for _, p in ipairs(entry and entry.points or {}) do
+    if p.t and p.v then pts[#pts + 1] = p end
+  end
+  if #pts < 2 then return nil end
+  table.sort(pts, function(a, b) return a.t < b.t end)
+  local t0, t1 = pts[1].t, pts[#pts].t
+  if t1 <= t0 then return nil end
+  local function at(t)
+    if t <= pts[1].t then return pts[1].v end
+    for i = 1, #pts - 1 do
+      local a, b = pts[i], pts[i + 1]
+      if t <= b.t then
+        local u = (b.t > a.t) and (t - a.t) / (b.t - a.t) or 1
+        local sh = a.shape or 0
+        if sh == 1 then return a.v end
+        if sh == 2 then u = u * u * (3 - 2 * u)
+        elseif sh == 3 then u = 1 - (1 - u) * (1 - u)
+        elseif sh == 4 then u = u * u
+        elseif sh == 5 and a.c1 and a.c2 then
+          local w = 1 - u
+          return w * w * w * a.v + 3 * w * w * u * a.c1 + 3 * w * u * u * a.c2 + u * u * u * b.v
+        end
+        return a.v + (b.v - a.v) * u
+      end
+    end
+    return pts[#pts].v
+  end
+  local out = {}
+  for i = 0, SAMPLES - 1 do
+    local v = at(t0 + (t1 - t0) * i / (SAMPLES - 1))
+    out[#out + 1] = string.format('%.3f', math.max(0, math.min(1, v)))
+  end
+  return 'c' .. table.concat(out, ':')
+end
+
+local function curve_values(ct)
+  local v = {}
+  if type(ct.curve) == 'string' and ct.curve:sub(1, 1) == 'c' then
+    for f in ct.curve:sub(2):gmatch('[^:]+') do v[#v + 1] = tonumber(f) or 0 end
+  end
+  return v
+end
+
+-- the course of the preset as 0..1 over x (for the small picture)
+local function preview_fn(ct)
+  local p, pct = num(ct.preset, 1), math.max(0.001, math.min(100, num(ct.pct, 10)) / 100)
+  if p == 2 then return function(x) return math.min(1, x / pct) end end
+  if p == 3 then return function(x) return math.min(1, (1 - x) / pct) end end
+  if p == 4 then return function(x) return math.min(1, x / (pct / 2), (1 - x) / (pct / 2)) end end
+  if p == 5 then return function(x) return x end end
+  if p == 6 then return function(x) return 1 - x end end
+  if p == 8 then
+    local v = curve_values(ct)
+    if #v >= 2 then
+      return function(x)
+        local f = x * (#v - 1); local i = math.floor(f)
+        if i >= #v - 1 then return v[#v] end
+        return v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)
+      end
+    end
+  end
+  return nil
+end
+
+local function draw_preview(ct)
+  local fn = preview_fn(ct)
+  if not fn then return end
+  local w = math.min(reaper.ImGui_GetContentRegionAvail(ctx), 240)
+  local h = 34
+  local x0, y0 = reaper.ImGui_GetCursorScreenPos(ctx)
+  local dl = reaper.ImGui_GetWindowDrawList(ctx)
+  reaper.ImGui_DrawList_AddRectFilled(dl, x0, y0, x0 + w, y0 + h, 0x00000040)
+  local col = ct.whole and 0xC0605AFF or 0x6FB09AFF
+  local px, py
+  local N = 60
+  for i = 0, N do
+    local x = i / N
+    local y = math.max(0, math.min(1, fn(x)))
+    local sx, sy = x0 + 2 + x * (w - 4), y0 + h - 2 - y * (h - 4)
+    if px then reaper.ImGui_DrawList_AddLine(dl, px, py, sx, sy, col, 1.5) end
+    px, py = sx, sy
+  end
+  reaper.ImGui_Dummy(ctx, w, h)
+end
+
+function VolumeCtl.draw(c)
+  local ct = c.control
+  local changed = false
+  ct.preset = num(ct.preset, 1)
+  local label = NAMES[ct.preset] or 'Flat'
+  if ct.preset == 8 and ct.curve_name then label = 'Curve: ' .. ct.curve_name end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', label) then
+    for i = 1, #NAMES do
+      if i ~= 8 or ct.curve then
+        local name = (i == 8 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or NAMES[i]
+        if reaper.ImGui_Selectable(ctx, name, i == ct.preset) then
+          if ct.preset ~= i then
+            ct.preset = i
+            ct.pct = VolumeCtl.pct_default(i, ct.whole)
+            changed = true
+          end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+
+  local p = ct.preset
+  local rv
+  if p == 1 then
+    rv, ct.db = reaper.ImGui_SliderDouble(ctx, 'dB', num(ct.db, 0), -24, 24, '%.1f')
+    changed = changed or rv
+  elseif p >= 2 and p <= 4 then
+    rv, ct.pct = reaper.ImGui_SliderDouble(ctx, ct.whole and 'Length (% of the span)' or 'Length (% of each item)', num(ct.pct, 10), 0, 100, '%.0f')
+    changed = changed or rv
+    if not ct.whole then
+      reaper.ImGui_SetNextItemWidth(ctx, 180)
+      if reaper.ImGui_BeginCombo(ctx, 'Fade shape', FADE_SHAPES[num(ct.fshape, 0) + 1] or 'Linear') then
+        for i = 1, #FADE_SHAPES do
+          if reaper.ImGui_Selectable(ctx, FADE_SHAPES[i], i - 1 == num(ct.fshape, 0)) then ct.fshape = i - 1; changed = true end
+        end
+        reaper.ImGui_EndCombo(ctx)
+      end
+    end
+  elseif p == 5 or p == 6 then
+    rv, ct.range = reaper.ImGui_SliderDouble(ctx, 'Range (dB)', num(ct.range, 12), 0, 24, '%.1f')
+    changed = changed or rv
+  elseif p == 7 then
+    reaper.ImGui_TextDisabled(ctx, '10 ms fade-out on each audio item')
+  elseif p == 8 then
+    rv, ct.range = reaper.ImGui_SliderDouble(ctx, 'Range (dB)', num(ct.range, 12), -24, 24, '%.1f')
+    changed = changed or rv
+  end
+
+  draw_preview(ct)
+
+  -- a curve from ReaCat: Latest, or pick one
+  if ReaCatRx then
+    local taken
+    if reaper.ImGui_Button(ctx, 'Latest') then
+      local t, why = ReaCatRx.Picker.takeLatest({ kind = 'curve' })
+      if t then taken = t else ct.msg = why end
+    end
+    reaper.ImGui_SameLine(ctx)
+    if reaper.ImGui_Button(ctx, 'ReaCat...') then reaper.ImGui_OpenPopup(ctx, '##rs_reacat') end
+    local t2 = ReaCatRx.Picker.popup(ctx, ReaCatRx.st, '##rs_reacat', { kind = 'curve', width = 680, noRange = true })
+    if t2 then taken = t2 end
+    if taken then
+      local s = sample_entry(taken.entry)
+      if s then
+        ct.curve = s
+        ct.curve_name = tostring(taken.entry.name or 'curve')
+        ct.preset = 8
+        ct.msg = nil
+        changed = true
+      else
+        ct.msg = 'that curve has fewer than 2 points'
+      end
+    end
+    if ct.msg then reaper.ImGui_SameLine(ctx); reaper.ImGui_TextDisabled(ctx, ct.msg) end
+  else
+    reaper.ImGui_TextDisabled(ctx, 'ReaCat.lua / ReaCatPicker.lua missing')
+  end
+  return changed
+end
+
+-- Item / Whole for any modifier
+function mod_iw_control(mod)
+  for _, c in ipairs(mod and mod.map or {}) do
+    if c.type == 'gui' and type(c.control) == 'table' and c.control.iw then return c.control end
+  end
+  return nil
+end
+
+function mod_is_whole(mod)
+  local ct = mod_iw_control(mod)
+  return ct ~= nil and ct.whole == true
+end
+
+function set_mod_whole(mod, whole)
+  local ct = mod_iw_control(mod)
+  if not ct or ct.whole == whole then return false end
+  ct.whole = whole
+  if ct.type == 'volume' then ct.pct = VolumeCtl.pct_default(num(ct.preset, 1), whole) end
+  return true
+end

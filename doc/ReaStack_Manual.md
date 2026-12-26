@@ -6,17 +6,17 @@ ReaStack changes the selected items in the arrange by a stack of modifiers. A mo
 
 ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). The stack, the modifiers, the command language and the Builder are his work. ReaStack adds:
 
-- **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse, Fade Out and Pitch Ramp got MIDI versions.
+- **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse and Pitch Ramp got MIDI versions.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Fade Out (Selection).** One fade over all selected items together.
+- **Per Item or over the Whole selection.** Volume can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapter "Volume").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
 Needs: ReaImGui and the ReaTeam Extensions (imgui.lua), like the original. Generate lua script needs js_ReaScriptAPI. It is an action in the Main section and works on the selected items in the arrange.
 
-![The ReaStack window: the modifier list on the left with the Basic group open, the stack on the right (Split, Shuffle Items, Select Random, Stutter, Select All, Fade Out (Selection)) with the buttons, the seed and the Steps row above it.](images/window.png)
+![The ReaStack window: the modifier list on the left with the Basic group open (Volume has the I and W buttons), the stack on the right: Split, Volume per Item (Fade Out, dark green) and Volume over the Whole selection (a curve from ReaCat, dark red), with the buttons, the seed and the Steps row above it.](images/window.png)
 
-![What that stack made of one bar of a drum loop with seed 2026: eight pieces in a new order, some stuttered into three, and one fade over the second half.](images/result.png)
+![What that stack made of one bar of a drum loop: eight pieces, each with a short fade-out, and their volumes following the curve.](images/result.png)
 
 ## The window
 
@@ -48,7 +48,7 @@ Every Apply adds " + ReaStack" to the take names, and keeps the stack and the se
 
 ### The order of the stack
 
-The modifiers work from top to bottom, in the order of their numbers (the circle at the right of each header), and the order changes the result. Split and then Fade Out gives every piece a fade; Fade Out and then Split leaves the fade on the last piece of each item only.
+The modifiers work from top to bottom, in the order of their numbers (the circle at the right of each header), and the order changes the result. Split and then Volume with Fade Out gives every piece a fade; Volume with Fade Out and then Split leaves the fade on the last piece of each item only.
 
 To change the order, drag a modifier by its header (the bar with its name) and drop it on another header. The numbers in the circles follow, and the stack runs again at once in the new order.
 
@@ -93,6 +93,48 @@ ReaStack is one of the scripts of ReaSnap.
   - Copy as command to clipboard: the stack in the command language (chapter "The Builder").
   - Generate lua script: asks for a file name and writes a script that runs the stack with its seed on the selected items (in libraries/user_files/generated_scripts by default). Load it in the Action list to give it a shortcut. Needs js_ReaScriptAPI.
 
+## Volume
+
+Volume is the one modifier for level. The fades, the swell and the ramps are presets of it.
+
+### Per Item or over the Whole selection
+
+Volume can be added in two ways. In the list, the row of Volume has two small buttons at the right:
+
+- **I** (green) adds it **per Item**: each item gets the change on its own. Clicking the name does the same.
+- **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
+
+In the stack, the header of a Volume per Item is dark green; a Volume over the Whole selection is dark red and says [whole]. Right-click the header to switch between Per Item and Whole selection.
+
+Two Volumes can be stacked: one per Item and one over the Whole selection. For example a short fade-out on every piece, and the passage as a whole dying away.
+
+### The presets
+
+| Preset | Per Item | Whole selection |
+|---|---|---|
+| Flat | The same change in dB on every item. | The same. |
+| Fade In | A fade-in on each item, as a part of its length (5% by default), with a fade shape. | One fade-in from silence over the start of the passage (100% = the whole passage); the first item gets a real fade-in. |
+| Fade Out | A fade-out on each item (10% by default), with a fade shape. | One fade-out to silence over the end of the passage; the last item gets a real fade-out. |
+| Swell | A fade-in and a fade-out on each item. | Up and down over the passage. |
+| Ramp up, Ramp down | A rise or fall of the Range (dB) inside each item. | A rise or fall from item to item: the first item stays as it is, the next ones change step by step. |
+| Click guard | A 10 ms fade-out on each audio item, against clicks after a cut. | The same. |
+| Curve | A curve from ReaCat inside each item. | A curve from ReaCat over the passage, in steps; the first item stays as it is. |
+
+The fades per Item are ordinary REAPER item fades: they can be dragged afterwards. Ramps and curves per Item write a take volume envelope on each audio item.
+
+The small picture under the controls shows the course of the preset.
+
+### A curve from ReaCat
+
+- **Latest** takes the newest curve of the catalogue: the curve another tool just sent (a ReaAC module, ReaNvelopes, MinervaCL) or the one sent with Send To Script in the ReaCat window.
+- **ReaCat...** opens the catalogue as thumbnails; click a curve to take it.
+
+The curve becomes the preset Curve. Range (dB, also negative) sets how far it goes. The curve is kept in the stack, so a saved stack, a step and S keep it, also when it is gone from the catalogue.
+
+### On MIDI items
+
+The velocities of the notes change, note by note, in both modes. Fades go down to velocity 1 (a note right at the start of a Fade In gets velocity 1). For ramps and curves one dB is about 3 velocity steps. Flat changes the item volume; Click guard works on audio only.
+
 ## The modifiers
 
 A modifier says (A) when it works on audio items only and (A/M) when it works on audio and MIDI items. Hover over a modifier for a note on what it does on MIDI. Modifiers of your own (Builder) have no label.
@@ -103,7 +145,6 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 |---|---|
 | Color (A/M) | Gives the selected items colours from a random gradient. |
 | Delete (A/M) | Deletes the selected items. |
-| Fade Out (A/M) | Gives each item a fade out, 0 to 2000 ms (100 by default). On MIDI items the notes in the fade get lower velocities, down to 1 at the end. |
 | Fix Overlaps (A/M) | Shortens each item so it ends where the next one starts. |
 | Fix Overlaps (Extend) (A/M) | Lengthens each item up to the next one; the last up to the end of the selection. |
 | Mute (A/M) | Mutes the selected items. |
@@ -113,14 +154,12 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Reverse (A/M) | Reverses the items. On MIDI items the notes and controllers are mirrored in time. |
 | Set Length (Beats), (Ratio), (Seconds) (A/M) | Sets the length of each item: in beats, as a part of its length, or in seconds. |
 | Shuffle Items (A/M) | Puts the items in a random order; Fix Overlaps on by default. |
-| Small Fade Out (A) | A 10 ms fade against clicks. |
 | Split (A/M) | Splits each item into equal parts, 1 to 16. |
 | Stutter (A/M) | Cuts each item into 1 to 20 equal parts that all play its beginning. |
 | Take Offset (Seconds) (A/M) | Moves the start inside the source. |
 | Tension (A/M) | Pushes the items towards the start or the end of the selection (-9.9 to 9.9). Fix Overlaps and Extend Gaps tidy up afterwards. |
 | Transpose (A/M) | Transposes the takes, -12 to 12 semitones. |
-| Volume (A/M) | Sets the item volume, -24 to 24 dB. |
-| Volume Ramp (A/M) | Each next item is louder or softer by the offset (dB). |
+| Volume (A/M) | Level, fades, swell, ramps and curves, per Item or over the Whole selection (chapter "Volume"). |
 
 ### Selection
 
@@ -130,7 +169,6 @@ These change which items the next modifiers work on. Index 1 is the first item.
 |---|---|
 | Delete At (A/M) | Deletes the item at the index. |
 | Deselect At (A/M) | Deselects the item at the index. |
-| Fade Out (Selection) (A/M) | One fade over all selected items together, from the first start to the last end, as a part of that span (100% = the whole span). Audio: the items get lower volumes along the fade, the last one a fade of its own. MIDI: the notes get lower velocities along the fade. |
 | Get Tag (A/M) | Selects the items kept under a tag name. |
 | Invert Selection (A/M) | Selects the items the stack made that were not selected, and the other way round. |
 | Pattern Selection (A/M) | Selects by a pattern of 1s and 0s that repeats over the items (1-0-1-0 takes every other item). |
@@ -159,7 +197,7 @@ ReaStack Builder is a second action for making modifiers of your own. It first a
 A modifier is a name, a tag (its group) and lines in the command language. Each line is a command, and after > a control and its label:
 
 - `spl > si 2 1 16 > Times` – Split, with an integer slider from 1 to 16 that starts at 2.
-- `fo > sd 100 0 2000 > Duration (ms)` – Fade Out, with a slider for decimals.
+- `nud > sd 0 -10 10 > Amount` – Nudge (Seconds), with a slider for decimals.
 - `rev > cb 1 > Enabled` – Reverse, with a checkbox that is on.
 
 The controls: si (integer slider), sd (decimal slider), cb (checkbox), inpi, inpd and inps (a box for an integer, a decimal or a text), and selp (the steps of a pattern). A line without a control runs as it is, so a modifier can hold a whole stack: look at Beat Chopper in modifiers.json for an example. Copy as command to clipboard gives the command line of a stack, a good start for a modifier of your own.
@@ -167,4 +205,4 @@ The controls: si (integer slider), sd (decimal slider), cb (checkbox), inpi, inp
 ## Credits
 
 - **Item Modifiers** by BirdBird, GPL-3.0: the stack, the modifiers, the command language, the Builder. Forum thread: https://forum.cockos.com/showthread.php?t=266975
-- **ReaStack** changes by tjingboem productions: A/M labels and the MIDI versions, Seed, Fade Out (Selection), Steps, ReaSnap, the window. ReaStack is free software under the GPL-3.0, like the original.
+- **ReaStack** changes by tjingboem productions: A/M labels and the MIDI versions, Seed, Volume per Item or Whole, Steps, ReaSnap, the window. ReaStack is free software under the GPL-3.0, like the original.

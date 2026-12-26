@@ -17,9 +17,17 @@ https://forum.cockos.com/showthread.php?t=266975
   in grey in the title bar.
 - A generated script (Copy > as script) loads ReaStack from wherever it is installed (was a fixed BirdBird path).
 
-Planned, one step at a time: a Seed number that can be typed and is kept; (A), (M) or (A/M) in the names of
-the modifiers, after a check in REAPER, with MIDI versions where a modifier does nothing on MIDI items;
-Steps (every Apply kept, Back/Forward to any earlier result); ReaSnap (Launcher, Close All, S).
+- Seed: every random choice follows one number that can be typed and is kept (also in saved stacks and generated scripts).
+- (A) or (A/M) after the names; MIDI versions of Reverse and Pitch Ramp.
+- Order numbers in a circle on the stack headers.
+- Steps: every Apply is kept on the group of items it made; Back, Forward and a list go to any step.
+- ReaSnap: Launcher, Close All, window number, S reopens the last Apply; " + ReaStack" in the take names.
+- Volume: the one level modifier, with presets (Flat, Fade In, Fade Out, Swell, Ramp up, Ramp down, Click guard)
+  and curves from ReaCat (Latest or the picker; `ReaCat.lua` and `ReaCatPicker.lua` from tjingboem/ReaCat),
+  per Item or over the Whole selection (green I / red W in the list, dark green / dark red headers, right-click
+  a header to switch). Fade Out, Volume Ramp, Small Fade Out and Fade Out (Selection) left the list; saved stacks
+  that hold them still run.
+- Manual: `doc/ReaStack.odt` (source `doc/ReaStack_Manual.md`, built with `tools/make_manual.py`).
 
 ## Install
 

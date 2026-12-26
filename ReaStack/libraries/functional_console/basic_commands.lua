@@ -656,3 +656,248 @@ function offset(length)
     reaper.SetMediaItemTakeInfo_Value(take, 'D_STARTOFFS', value)
   end
 end
+-- [ReaStack] Volume (27 Dec 2026): the one level action. Fades, swell, ramps and a ReaCat curve are presets of it, and each
+-- works per Item (smooth: REAPER item fades, or a take volume envelope inside each audio item) or over the Whole selection
+-- (steps: one value per item, each TRACK its own span; the first item is the reference for ramps and curves). On MIDI items the
+-- velocities of the notes are changed (per note), in both modes. Presets: 1 Flat, 2 Fade In, 3 Fade Out, 4 Swell, 5 Ramp up,
+-- 6 Ramp down, 7 Click guard, 8 Curve (from ReaCat). Command: vol <whole 0|1> <preset> <dB> <length %> <range dB> <fade shape> <curve>
+-- curve = "n" (none) or "c" followed by equally spaced values 0..1 joined by ':' (the ReaCat curve, sampled).
+VOL_PRESETS = { 'Flat', 'Fade In', 'Fade Out', 'Swell', 'Ramp up', 'Ramp down', 'Click guard', 'Curve' }
+
+local function vol_decode_curve(s)
+  if type(s) ~= 'string' or s:sub(1, 1) ~= 'c' then return nil end
+  local v = {}
+  for f in s:sub(2):gmatch('[^:]+') do v[#v + 1] = tonumber(f) or 0 end
+  if #v < 2 then return nil end
+  return v
+end
+
+local function vol_curve_at(v, x) -- linear between the samples
+  x = math.max(0, math.min(1, x)) * (#v - 1)
+  local i = math.floor(x)
+  if i >= #v - 1 then return v[#v] end
+  local f = x - i
+  return v[i + 1] * (1 - f) + v[i + 2] * f
+end
+
+-- the shape of a ramp or curve preset as a function 0..1 -> 0..1 (nil for the other presets)
+local function vol_shape_fn(preset, curve)
+  if preset == 5 then return function(x) return x end end
+  if preset == 6 then return function(x) return 1 - x end end
+  if preset == 8 then
+    local v = vol_decode_curve(curve)
+    if v then return function(x) return vol_curve_at(v, x) end end
+  end
+  return nil
+end
+
+local function db_gain(db) return 10 ^ (db / 20) end
+
+local function vol_scale_note_velocities(take, fn_gain, t0, t1) -- fn_gain(project time) -> amplitude factor
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local _, _, _, sp, _, _, _, vel = reaper.MIDI_GetNote(take, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    if t >= t0 - 1e-9 and t < t1 then
+      local g = fn_gain(t)
+      if g then
+        local nv = math.max(1, math.min(127, math.floor(vel * g + 0.5)))
+        reaper.MIDI_SetNote(take, k, nil, nil, nil, nil, nil, nil, nv, true)
+      end
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+-- ramps and curves on MIDI: dB as a velocity step (40 dB over the 127 velocities, about 3.2 per dB), so +12 dB does not
+-- push every note to 127 at once
+local VEL_PER_DB = 127 / 40
+local function vol_shift_note_velocities(take, fn_db, t0, t1)
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local _, _, _, sp, _, _, _, vel = reaper.MIDI_GetNote(take, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    if t >= t0 - 1e-9 and t < t1 then
+      local nv = math.max(1, math.min(127, math.floor(vel + fn_db(t) * VEL_PER_DB + 0.5)))
+      reaper.MIDI_SetNote(take, k, nil, nil, nil, nil, nil, nil, nv, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+-- a take volume envelope inside one audio item, from fn(x) -> dB change over the item (x = 0..1)
+local function vol_take_envelope(item, fn_db)
+  local take = reaper.GetActiveTake(item)
+  if not take then return end
+  local env = reaper.GetTakeEnvelopeByName(take, 'Volume')
+  if not env then
+    local keep = get_selected_items()
+    reaper.SelectAllMediaItems(0, false)
+    reaper.SetMediaItemSelected(item, true)
+    reaper.Main_OnCommand(40693, 0) -- Take: Toggle take volume envelope
+    reaper.SelectAllMediaItems(0, false)
+    for i = 1, #keep do if reaper.ValidatePtr(keep[i], 'MediaItem*') then reaper.SetMediaItemSelected(keep[i], true) end end
+    env = reaper.GetTakeEnvelopeByName(take, 'Volume')
+    if not env then return end
+  end
+  local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+  local rate = reaper.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE')
+  if rate <= 0 then rate = 1 end
+  local mode = reaper.GetEnvelopeScalingMode(env)
+  reaper.DeleteEnvelopePointRange(env, -1, l * rate + 1)
+  local N = 32
+  for i = 0, N do
+    local x = i / N
+    local v = reaper.ScaleToEnvelopeMode(mode, db_gain(fn_db(x)))
+    reaper.InsertEnvelopePoint(env, x * l * rate, v, 0, 0, false, true)
+  end
+  reaper.Envelope_SortPoints(env)
+end
+
+local function vol_items_by_track(items)
+  local order, by = {}, {}
+  for i = 1, #items do
+    local tr = reaper.GetMediaItem_Track(items[i])
+    if not by[tr] then by[tr] = {}; order[#order + 1] = tr end
+    table.insert(by[tr], items[i])
+  end
+  return order, by
+end
+
+local function vol_span(items)
+  local s, e = math.huge, -math.huge
+  for i = 1, #items do
+    local p = reaper.GetMediaItemInfo_Value(items[i], 'D_POSITION')
+    s = math.min(s, p); e = math.max(e, p + reaper.GetMediaItemInfo_Value(items[i], 'D_LENGTH'))
+  end
+  return s, e
+end
+
+local function mul_vol(item, g)
+  reaper.SetMediaItemInfo_Value(item, 'D_VOL', reaper.GetMediaItemInfo_Value(item, 'D_VOL') * math.max(g, 0.0001))
+end
+
+-- Whole fades on one track: out = true for a fade-out at the end, false for a fade-in at the start; len in seconds
+local function vol_whole_fade(items, s, e, len, out)
+  if len <= 0 then return end
+  local z = out and (e - len) or (s + len) -- the other end of the fade
+  local function gain(t)
+    if out then return math.max(0, math.min(1, (e - t) / len)) end
+    return math.max(0, math.min(1, (t - s) / len))
+  end
+  for i = 1, #items do
+    local item = items[i]
+    local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+    local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+    local ie = p + l
+    local mt = midi_take(item)
+    if mt then
+      if out then vol_scale_note_velocities(mt, gain, math.max(p, z), math.min(ie, e))
+      else vol_scale_note_velocities(mt, gain, math.max(p, s), math.min(ie, z)) end
+    elseif out and ie > z then
+      if p >= z then
+        mul_vol(item, gain(p + l / 2))
+        if ie >= e - 1e-9 then reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', l); reaper.SetMediaItemInfo_Value(item, 'C_FADEOUTSHAPE', 0) end
+      elseif ie >= e - 1e-9 then -- one item holds the start of the fade and the end of the span
+        reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', ie - z); reaper.SetMediaItemInfo_Value(item, 'C_FADEOUTSHAPE', 0)
+      end
+    elseif (not out) and p < z then
+      if ie <= z then
+        mul_vol(item, gain(p + l / 2))
+        if p <= s + 1e-9 then reaper.SetMediaItemInfo_Value(item, 'D_FADEINLEN', l); reaper.SetMediaItemInfo_Value(item, 'C_FADEINSHAPE', 0) end
+      elseif p <= s + 1e-9 then -- one item holds the start of the span and the end of the fade
+        reaper.SetMediaItemInfo_Value(item, 'D_FADEINLEN', z - p); reaper.SetMediaItemInfo_Value(item, 'C_FADEINSHAPE', 0)
+      end
+    end
+  end
+end
+
+function volume_shape(whole, preset, db, pct, range, fshape, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  db, pct, range = tonumber(db) or 0, math.max(0, tonumber(pct) or 0), tonumber(range) or 0
+  fshape = math.max(0, math.min(6, math.floor(tonumber(fshape) or 0)))
+  local items = get_selected_items()
+  if #items == 0 then return end
+
+  if preset == 1 then -- Flat: the same in both modes (item volume works on MIDI items too)
+    for i = 1, #items do mul_vol(items[i], db_gain(db)) end
+    return
+  end
+
+  if preset == 7 then -- Click guard: 10 ms fade-out on each audio item
+    for i = 1, #items do
+      if not midi_take(items[i]) then
+        reaper.SetMediaItemInfo_Value(items[i], 'D_FADEOUTLEN', 0.01)
+        reaper.SetMediaItemInfo_Value(items[i], 'C_FADEOUTSHAPE', 0)
+      end
+    end
+    return
+  end
+
+  local fn = vol_shape_fn(preset, curve) -- ramps and curves
+  if (preset == 8) and not fn then return end -- no curve taken yet
+
+  if not whole then
+    for i = 1, #items do
+      local item = items[i]
+      local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+      local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+      local mt = midi_take(item)
+      if preset >= 2 and preset <= 4 then
+        local fin = (preset == 2) and l * pct / 100 or (preset == 4) and l * pct / 200 or 0
+        local fout = (preset == 3) and l * pct / 100 or (preset == 4) and l * pct / 200 or 0
+        if mt then
+          if fin > 0 then vol_scale_note_velocities(mt, function(t) return math.max(0, math.min(1, (t - p) / fin)) end, p, p + fin) end
+          if fout > 0 then midi_fade_out(item, mt, fout) end
+        else
+          if fin > 0 then
+            reaper.SetMediaItemInfo_Value(item, 'D_FADEINLEN', fin)
+            reaper.SetMediaItemInfo_Value(item, 'C_FADEINSHAPE', fshape)
+          end
+          if fout > 0 then
+            reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', fout)
+            reaper.SetMediaItemInfo_Value(item, 'C_FADEOUTSHAPE', fshape)
+          end
+        end
+      elseif fn then
+        local c0 = fn(0)
+        local function fdb(x) return (fn(x) - c0) * range end
+        if mt then
+          vol_shift_note_velocities(mt, function(t) return fdb((t - p) / math.max(l, 1e-9)) end, p, p + l)
+        else
+          vol_take_envelope(item, fdb)
+        end
+      end
+    end
+    return
+  end
+
+  -- Whole: each track its own span
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    local s, e = vol_span(its)
+    local span = e - s
+    if span > 0 then
+      if preset == 2 then vol_whole_fade(its, s, e, span * math.min(100, pct) / 100, false)
+      elseif preset == 3 then vol_whole_fade(its, s, e, span * math.min(100, pct) / 100, true)
+      elseif preset == 4 then
+        local half = span * math.min(100, pct) / 200
+        vol_whole_fade(its, s, e, half, false)
+        vol_whole_fade(its, s, e, half, true)
+      elseif fn then
+        local c0 = fn(0)
+        local function fdb(t) return (fn((t - s) / span) - c0) * range end
+        for i = 1, #its do
+          local item = its[i]
+          local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+          local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+          local mt = midi_take(item)
+          if mt then vol_shift_note_velocities(mt, fdb, p, p + l)
+          else mul_vol(item, db_gain(fdb(p))) end -- steps: the value at the item start (the first item stays)
+        end
+      end
+    end
+  end
+end

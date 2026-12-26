@@ -50,6 +50,7 @@ reaper_do_file('libraries/json.lua')
 reaper_do_file('libraries/settings.lua')
 reaper_do_file('libraries/builder_parser.lua')
 reaper_do_file('libraries/command_table.lua')
+reaper_do_file('libraries/volume.lua') -- [ReaStack] the Volume control
 reaper_do_file('libraries/modifiers.lua')
 
 reaper_do_file('libraries/gui/gui_builder.lua')

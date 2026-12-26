@@ -5,11 +5,9 @@
 -- Fade Out, Reverse and Pitch Ramp got MIDI versions the same day (basic_commands.lua), so they are A/M now.
 -- Only the label shown changes: the names in modifiers.json, in saved stacks and in favourites stay as they were.
 local AUDIO_ONLY = {
-  ['Small Fade Out'] = 'Audio only: a 10 ms fade against clicks; a MIDI item has no clicks to remove.',
 }
 local PARTLY = { -- A/M, with a note on what happens on MIDI items
-  ['Fade Out (Selection)'] = 'One fade over all selected items together, from the first start to the last end (Fade Out fades each item on its own).\nAudio: the items get lower volumes along the fade. MIDI: the notes get lower velocities along the fade.',
-  ['Fade Out'] = 'Each item gets its own fade (for one fade over all selected items: Fade Out (Selection)).\nOn a MIDI item (where an item fade does nothing) the notes in the fade get lower velocities, down to 1 at the end.',
+  ['Volume'] = 'Presets: Flat, Fade In, Fade Out, Swell, Ramp up, Ramp down, Click guard, or a curve from ReaCat.\nItem: each item on its own (smooth). Whole: over all selected items of a track (steps).\nRight-click the header to switch.\nMIDI: the velocities of the notes change (Flat: the item volume; Click guard: audio only).',
   ['Reverse'] = 'On a MIDI item the notes and controllers are mirrored in time.',
   ['Pitch Ramp (Rate)'] = 'Audio: the playback rate goes up or down from item to item (pitch and speed).\nMIDI: each next item is transposed a little further (the speed stays).',
   ['Beat Chopper'] = 'On MIDI items its Fade Out lowers the velocities.',
@@ -21,8 +19,8 @@ local TESTED = { -- the factory modifiers checked on MIDI items; user modifiers 
   ['Invert Selection']=1, ['Mute']=1, ['Nudge (Beats)']=1, ['Nudge (Seconds)']=1, ['Pattern Selection']=1, ['Repeat']=1,
   ['Select All']=1, ['Select First']=1, ['Select Last']=1, ['Select Muted Items']=1, ['Select Only At']=1, ['Select Random']=1,
   ['Select at']=1, ['Set Length (Beats)']=1, ['Set Length (Ratio)']=1, ['Set Length (Seconds)']=1, ['Shuffle Items']=1,
-  ['Split']=1, ['Stutter']=1, ['Tag']=1, ['Take Offset (Seconds)']=1, ['Tension']=1, ['Transpose']=1, ['Volume']=1,
-  ['Volume Ramp']=1,
+  ['Split']=1, ['Stutter']=1, ['Tag']=1, ['Take Offset (Seconds)']=1, ['Tension']=1, ['Transpose']=1,
+  
 }
 local function trim(s) return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end
 

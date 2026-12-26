@@ -79,7 +79,9 @@ function build_command(tb)
       table.insert(t, c.cmd)
     elseif c.type == 'gui' then
       local ctype = c.control.type
-      if ctype == 'checkbox' then
+      if ctype == 'volume' then -- [ReaStack] Volume with presets, Item / Whole (volume.lua)
+        table.insert(t, VolumeCtl.build(c))
+      elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
         end
@@ -101,7 +103,9 @@ function reset_command(cmd)
   for i = 1, #cmd do
     local c = cmd[i]
     if c.type == 'gui' then
-      if c.control.type ~= 'selector' then
+      if c.control.type == 'volume' then -- [ReaStack]
+        VolumeCtl.reset(c.control)
+      elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
         c.control.values = c.control.default_values
@@ -116,7 +120,9 @@ local border_color = 0xFFFFFF18
 function draw_gui_from_command(c)
   local ct = c.control
   local ctype = ct.type
-  if ctype == 'slider_int' then
+  if ctype == 'volume' then -- [ReaStack]
+    rv = VolumeCtl.draw(c)
+  elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label)
   elseif ctype == 'slider_double' then

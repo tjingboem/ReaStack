@@ -91,10 +91,32 @@ function draw_mods(mods, filter)
     local show = filter and
     reaper.ImGui_TextFilter_PassFilter(filter, mod_label(mod)) or not filter -- [ReaStack] the label, so (A) or (M) can be searched
     if show then
-      local r, v = reaper.ImGui_Selectable(ctx, mod_label(mod), false) -- [ReaStack] with (A), (M) or (A/M)
-      mod_am_tooltip(mod)
+      local iw = mod_iw_control(mod) -- [ReaStack] Item / Whole: a green I and a red W at the right of the row
+      local r, v
+      local add_whole = false
+      if iw then
+        local aw = reaper.ImGui_GetContentRegionAvail(ctx)
+        r, v = reaper.ImGui_Selectable(ctx, mod_label(mod), false, 0, aw - 44)
+        mod_am_tooltip(mod)
+        reaper.ImGui_SameLine(ctx, aw - 38)
+        reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Button(), 0x2F5A48FF)
+        reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_ButtonHovered(), 0x3D7560FF)
+        if reaper.ImGui_SmallButton(ctx, 'I##iwI') then r = true end
+        if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Add per Item: each item on its own') end
+        reaper.ImGui_PopStyleColor(ctx, 2)
+        reaper.ImGui_SameLine(ctx, 0, 3)
+        reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Button(), 0x6B2A2AFF)
+        reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_ButtonHovered(), 0x8A3838FF)
+        if reaper.ImGui_SmallButton(ctx, 'W##iwW') then r = true; add_whole = true end
+        if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Add over the Whole selection (each track its own span)') end
+        reaper.ImGui_PopStyleColor(ctx, 2)
+      else
+        r, v = reaper.ImGui_Selectable(ctx, mod_label(mod), false) -- [ReaStack] with (A), (M) or (A/M)
+        mod_am_tooltip(mod)
+      end
       if r then 
         local new_mod = deepcopy(mod)
+        if iw then set_mod_whole(new_mod, add_whole) end
         table.insert(modifier_stack, new_mod)
         --Set selection
         if #modifier_stack == 1 then
@@ -337,7 +359,20 @@ function item_modifiers_frame()
         
         --Header
         reaper.ImGui_SetNextItemOpen(ctx, true,  reaper.ImGui_Cond_Appearing())       
-        local hr, hb = reaper.ImGui_CollapsingHeader(ctx, mod_label(mod) .. '##hdr', true) -- [ReaStack] with (A), (M) or (A/M)
+        local iw = mod_iw_control(mod) -- [ReaStack] Item / Whole: dark green or dark red header, right-click switches
+        local whole = iw and iw.whole
+        if whole then
+          reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Header(), 0x6B2A2AFF)
+          reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderHovered(), 0x7E3333FF)
+          reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderActive(), 0x8E3B3BFF)
+        end
+        local hr, hb = reaper.ImGui_CollapsingHeader(ctx, mod_label(mod) .. (whole and '  [whole]' or '') .. '##hdr', true) -- [ReaStack] with (A), (M) or (A/M)
+        if whole then reaper.ImGui_PopStyleColor(ctx, 3) end
+        if iw and reaper.ImGui_BeginPopupContextItem(ctx, '##iwctx') then
+          if reaper.ImGui_MenuItem(ctx, 'Per Item', nil, not whole) then if set_mod_whole(mod, false) then exec = true end end
+          if reaper.ImGui_MenuItem(ctx, 'Whole selection', nil, whole) then if set_mod_whole(mod, true) then exec = true end end
+          reaper.ImGui_EndPopup(ctx)
+        end
         do -- [ReaStack] the order number, at the right end of the header, left of the x
           local x1, y1 = reaper.ImGui_GetItemRectMin(ctx)
           local x2, y2 = reaper.ImGui_GetItemRectMax(ctx)

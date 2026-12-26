@@ -67,6 +67,7 @@ reaper_do_file('libraries/json.lua')
 reaper_do_file('libraries/settings.lua')
 reaper_do_file('libraries/builder_parser.lua')
 reaper_do_file('libraries/command_table.lua')
+reaper_do_file('libraries/volume.lua') -- [ReaStack] Volume: presets, Item / Whole, ReaCat curves
 reaper_do_file('libraries/modifiers.lua')
 reaper_do_file('libraries/am_labels.lua') -- [ReaStack] (A), (M), (A/M) after the names
 reaper_do_file('libraries/steps.lua') -- [ReaStack] Steps: every Apply kept, Back/Forward
