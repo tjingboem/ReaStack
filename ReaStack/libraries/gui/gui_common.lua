@@ -67,7 +67,12 @@ function loop()
     reaper.ImGui_SetNextWindowDockID(ctx, dock)
     dock = nil 
   end
-  reaper.ImGui_SetNextWindowSize(ctx, 568, 775, reaper.ImGui_Cond_FirstUseEver())
+  if window_data.style == 'main' then -- [ReaStack] wider (was 568) for the wider modifier list; the stack keeps its room
+    reaper.ImGui_SetNextWindowSize(ctx, 630, 775, reaper.ImGui_Cond_FirstUseEver())
+    reaper.ImGui_SetNextWindowSizeConstraints(ctx, 630, 300, 10000, 10000)
+  else
+    reaper.ImGui_SetNextWindowSize(ctx, 568, 775, reaper.ImGui_Cond_FirstUseEver())
+  end
   -- [ReaStack] the title bar can collapse the window (was NoCollapse) and has REAPER's own close button (was a custom 'x').
   -- A collapsed window returns visible = false, and then nothing may be drawn into it, so everything is inside "if visible".
   visible, open = reaper.ImGui_Begin(ctx, window_data.title, true)

@@ -183,6 +183,102 @@ function delete_item_at_index(i)
   end
 end
 
+-- [ReaStack] MIDI versions of the modifiers that only worked on audio (Fade Out, Reverse, Pitch Ramp)
+local function midi_take(item)
+  local take = item and reaper.GetActiveTake(item)
+  if take and reaper.TakeIsMIDI(take) then return take end
+  return nil
+end
+
+-- the part of the take that is heard, in PPQ
+local function midi_range(item, take)
+  local pos = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local len = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+  return reaper.MIDI_GetPPQPosFromProjTime(take, pos), reaper.MIDI_GetPPQPosFromProjTime(take, pos + len), pos, pos + len
+end
+
+-- Fade Out on MIDI: the notes that start in the last len seconds of the item get lower velocities, down to 1 at the end
+function midi_fade_out(item, take, len)
+  if len <= 0 then return end
+  local _, _, _, item_end = midi_range(item, take)
+  local _, n = reaper.MIDI_CountEvts(take)
+  for i = 0, n - 1 do
+    local _, sel, mut, sp, ep, ch, pitch, vel = reaper.MIDI_GetNote(take, i)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    if t < item_end and t > item_end - len then
+      local f = (item_end - t) / len
+      local nv = math.max(1, math.floor(vel * f + 0.5))
+      reaper.MIDI_SetNote(take, i, nil, nil, nil, nil, nil, nil, nv, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+-- Reverse on MIDI: the notes and controllers in the heard part are mirrored in time (a note ends where it began)
+function midi_reverse(item, take)
+  local s, e = midi_range(item, take)
+  local sum = s + e
+  local _, n, ncc = reaper.MIDI_CountEvts(take)
+  for i = 0, n - 1 do
+    local _, sel, mut, sp, ep = reaper.MIDI_GetNote(take, i)
+    if sp >= s and sp < e then
+      local ne = math.min(ep, e)
+      reaper.MIDI_SetNote(take, i, nil, nil, sum - ne, sum - sp, nil, nil, nil, true)
+    end
+  end
+  for i = 0, ncc - 1 do
+    local _, sel, mut, pp = reaper.MIDI_GetCC(take, i)
+    if pp >= s and pp < e then reaper.MIDI_SetCC(take, i, nil, nil, sum - pp, nil, nil, nil, nil, true) end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+-- [ReaStack] Fade Out (Selection): one fade over all selected items together, from the first item's start to the last
+-- item's end; pct = how much of that span, counted back from the end (100 = the whole span). Linear, down to silence.
+-- Audio: every item that starts inside the fade gets the volume of its middle in the fade (on chopped items that is a
+-- smooth fade); the item at the very end also gets its own fade-out, and one long item that holds the whole fade gets just
+-- its fade-out. MIDI: every note that starts inside the fade gets the velocity of its moment in the fade (at least 1).
+function fade_out_selection(pct)
+  pct = math.max(0, math.min(100, tonumber(pct) or 100))
+  local items = get_selected_items()
+  if #items == 0 or pct <= 0 then return end
+  local s, e = math.huge, -math.huge
+  for i = 1, #items do
+    local p = reaper.GetMediaItemInfo_Value(items[i], 'D_POSITION')
+    s = math.min(s, p); e = math.max(e, p + reaper.GetMediaItemInfo_Value(items[i], 'D_LENGTH'))
+  end
+  local len = (e - s) * pct / 100
+  if len <= 0 then return end
+  local z = e - len -- where the fade starts
+  local function gain(t) return math.max(0, math.min(1, (e - t) / len)) end
+  for i = 1, #items do
+    local item = items[i]
+    local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+    local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+    local ie = p + l
+    local mt = midi_take(item)
+    if mt then
+      local _, n = reaper.MIDI_CountEvts(mt)
+      for k = 0, n - 1 do
+        local _, _, _, sp, _, _, _, vel = reaper.MIDI_GetNote(mt, k)
+        local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, sp)
+        if t >= z and t < e and t >= p and t < ie then
+          reaper.MIDI_SetNote(mt, k, nil, nil, nil, nil, nil, nil, math.max(1, math.floor(vel * gain(t) + 0.5)), true)
+        end
+      end
+      reaper.MIDI_Sort(mt)
+    elseif ie > z then
+      if p >= z then
+        local g = gain(p + l / 2)
+        reaper.SetMediaItemInfo_Value(item, 'D_VOL', reaper.GetMediaItemInfo_Value(item, 'D_VOL') * math.max(g, 0.0001))
+        if ie >= e - 1e-9 then reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', l) end
+      elseif ie >= e - 1e-9 then -- one item that holds the start of the fade and the end of the selection
+        reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', ie - z)
+      end
+    end
+  end
+end
+
 function small_fade_out()
   local items = get_selected_items()
   for i = 1, #items do
@@ -196,6 +292,8 @@ function fade_out(len)
   for i = 1, #items do
     local item = items[i]
     reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', len/1000)
+    local mt = midi_take(item) -- [ReaStack] a fade does nothing on a MIDI item: lower the velocities instead
+    if mt then midi_fade_out(item, mt, len/1000) end
   end
 end
 
@@ -215,10 +313,16 @@ function pitch_ramp(offset)
   for i = 1, #items do
     local item = items[i]
     local take = reaper.GetMediaItemTake(item, 0)
+    if midi_take(item) then -- [ReaStack] a rate change only changes the speed of MIDI: transpose instead (take pitch works on MIDI)
+      take = midi_take(item)
+      local pitch = reaper.GetMediaItemTakeInfo_Value(take, 'D_PITCH')
+      reaper.SetMediaItemTakeInfo_Value(take, 'D_PITCH', pitch + offset * (i-1))
+    else
     reaper.SetMediaItemTakeInfo_Value(take,'B_PPITCH', 0)
     local po = 2 ^ ((offset * (i-1))/12)
     local playrate = reaper.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE')
     reaper.SetMediaItemTakeInfo_Value(take, 'D_PLAYRATE', playrate*po)
+    end
   end
 end
 
@@ -482,6 +586,8 @@ function reverse()
     reaper.SetMediaItemSelected(item, true)
 
     local take = reaper.GetMediaItemTake(item, 0)
+    local mt = midi_take(item) -- [ReaStack] REAPER's take reverse does nothing on MIDI: mirror the notes instead
+    if mt then midi_reverse(item, mt) end
 
     --DATA
     local item_pos = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')

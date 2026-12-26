@@ -38,6 +38,7 @@ local grammar_table = {
   ["dei"] = {func = delete_item_at_index, args = {"num"}},
   ["sfo"] = {func = small_fade_out},
   ["fo"]  = {func = fade_out, args = {"num"}},
+  ["fos"] = {func = fade_out_selection, args = {"num"}}, -- [ReaStack] one fade over all selected items
 
   ["m"]   = {func = mute},
   ["st"]  = {func = stutter},

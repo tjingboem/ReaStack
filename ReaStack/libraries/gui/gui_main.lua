@@ -89,9 +89,10 @@ function draw_mods(mods, filter)
     --Selectable
     local mod = mods[i]
     local show = filter and
-    reaper.ImGui_TextFilter_PassFilter(filter, mod.name) or not filter
+    reaper.ImGui_TextFilter_PassFilter(filter, mod_label(mod)) or not filter -- [ReaStack] the label, so (A) or (M) can be searched
     if show then
-      local r, v = reaper.ImGui_Selectable(ctx, mod.name, false) 
+      local r, v = reaper.ImGui_Selectable(ctx, mod_label(mod), false) -- [ReaStack] with (A), (M) or (A/M)
+      mod_am_tooltip(mod)
       if r then 
         local new_mod = deepcopy(mod)
         table.insert(modifier_stack, new_mod)
@@ -198,7 +199,7 @@ function item_modifiers_frame()
   exec = false 
   
   
-  local modifier_menu_size = 154
+  local modifier_menu_size = 212 -- [ReaStack] was 154: room for (A), (M), (A/M) after the names
   local w = get_window()
   local cx, cy = get_cur()
   local h = w.h - cy - w.pd_y - 1
@@ -315,7 +316,8 @@ function item_modifiers_frame()
         
         --Header
         reaper.ImGui_SetNextItemOpen(ctx, true,  reaper.ImGui_Cond_Appearing())       
-        local hr, hb = reaper.ImGui_CollapsingHeader(ctx, mod.name, true) 
+        local hr, hb = reaper.ImGui_CollapsingHeader(ctx, mod_label(mod) .. '##hdr', true) -- [ReaStack] with (A), (M) or (A/M)
+        mod_am_tooltip(mod)
 
         
         --DRAG/DROP
@@ -323,7 +325,7 @@ function item_modifiers_frame()
         reaper.ImGui_DragDropFlags_SourceNoHoldToOpenOthers()
         if reaper.ImGui_BeginDragDropSource(ctx, flags) then
           reaper.ImGui_SetDragDropPayload(ctx, 'MODIFIER', i)
-          reaper.ImGui_Text(ctx, mod.name)
+          reaper.ImGui_Text(ctx, mod_label(mod))
           reaper.ImGui_EndDragDropSource(ctx)
         end
         if reaper.ImGui_BeginDragDropTarget(ctx) then
