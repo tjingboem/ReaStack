@@ -11,7 +11,7 @@ function get_selected_items()
 end
 
 function get_initial_item_data()
-  local d = {items = {}, chunks = {}, tracks = {}}
+  local d = {items = {}, chunks = {}, tracks = {}, groups = {}} -- [ReaStack] groups: the Steps group mark of each item
   local items = get_selected_items()
   for i = 1, #items do
     local item = items[i]
@@ -21,6 +21,8 @@ function get_initial_item_data()
     table.insert(d.items, item)
     table.insert(d.tracks, track)
     table.insert(d.chunks, chunk)
+    local _, g = reaper.GetSetMediaItemInfo_String(item, 'P_EXT:ReaStack_Group', '', false)
+    table.insert(d.groups, g or '')
   end
   return d
 end

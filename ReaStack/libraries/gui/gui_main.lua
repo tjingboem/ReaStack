@@ -116,7 +116,12 @@ function buttons()
     local button_spacing = 14 -- [ReaStack] was 25; with Seed on its own row the buttons fit the window
     reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_FramePadding(), 5, 4)
     if reaper.ImGui_Button(ctx, 'Apply') then
+      local initial = fc_initial_state and fc_initial_state() -- [ReaStack] for Steps
       ext_select_all()
+      if ReaStackSteps and initial and #modifier_stack > 0 then
+        local ok, err = pcall(ReaStackSteps.record, initial, get_selected_items(), modifier_stack, get_seed())
+        if not ok then reaper.ShowConsoleMsg('ReaStack Steps: ' .. tostring(err) .. '\n') end
+      end
       fc_clear_state(false, true)
       modifier_stack = {}
       focus_filter = true
@@ -185,6 +190,8 @@ function buttons()
     end
     colored_frame(0xFFFFFF20)
     if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Draw a new seed') end
+
+    if ReaStackSteps then ReaStackSteps.draw_row(ctx, #modifier_stack > 0) end -- [ReaStack] Steps
 
     reaper.ImGui_Separator(ctx)
     reaper.ImGui_PopStyleVar(ctx)

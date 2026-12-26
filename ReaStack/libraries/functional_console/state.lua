@@ -7,6 +7,8 @@ function fc_grab_initial_state()
   initial_selection = get_initial_item_data()
 end
 
+function fc_initial_state() return initial_selection end -- [ReaStack] for Steps: the items before the preview
+
 function fc_push_items()
   new_items = table.shallow_copy(initial_selection.items)
 end
