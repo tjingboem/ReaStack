@@ -9,9 +9,9 @@ reaper_do_file('libraries/json.lua')
 
 --LIBRARY FILE
 window_data = {}
-window_data.ctx = 'Item Modifiers Builder'
+window_data.ctx = 'ReaStack Builder'
 window_data.style = 'builder'
-window_data.title = 'Item Modifier Builder'
+window_data.title = 'ReaStack Builder'
 local info = debug.getinfo(1,'S')
 local path = info.source:match[[^@?(.*[\/])[^\/]-$]] .. '/libraries/user_files/'
 

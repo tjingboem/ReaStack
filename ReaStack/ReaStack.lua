@@ -1,6 +1,8 @@
--- @description Item Modifiers
--- @version 0.4.4
--- @author BirdBird
+-- @description ReaStack
+-- @version 0.4.4-reastack.1
+-- @author BirdBird (Item Modifiers 0.4.4); ReaStack changes: tjingboem
+-- ReaStack is tjingboem's copy of BirdBird's Item Modifiers (GPL-3.0), from https://github.com/Bird-Bird/ReaScript_Testing
+-- (folder Item Modifiers, version 0.4.4). Same licence. See README.md.
 -- @provides
 --    [nomain]libraries/functions.lua
 --    [nomain]libraries/json.lua
@@ -18,7 +20,7 @@
 --    [nomain]libraries/drawing/waveform_peaks.lua
 --    [nomain]libraries/user_files/generated_scripts/example.lua
 --    [nomain]libraries/user_files/modifier_stacks/Beat Chopper Stutter.modstk
---    [main]BirdBird_Item Modifier Builder.lua
+--    [main]ReaStack Builder.lua
 --    [nomain]libraries/functional_console/base.lua
 --    [nomain]libraries/functional_console/basic_commands.lua
 --    [nomain]libraries/functional_console/functions.lua
@@ -33,9 +35,9 @@
 
 --LOAD FILES
 window_data = {}
-window_data.ctx = 'Item Modifiers'
+window_data.ctx = 'ReaStack'
 window_data.style = 'main'
-window_data.title = 'Item Modifiers'
+window_data.title = 'ReaStack'
 function p(msg) reaper.ShowConsoleMsg(tostring(msg)..'\n')end
 dofile(reaper.GetResourcePath() .. '/Scripts/ReaTeam Extensions/API/imgui.lua')('0.6')
 function debug_print(msg) if settings.debug_mode then reaper.ShowConsoleMsg(tostring(msg)..'\n') end end

@@ -110,10 +110,10 @@ function get_modifier_stack_from_clipboard()
   local str = reaper.ImGui_GetClipboardText(ctx)
   local status, ret = pcall(json.decode, str)
   if not status then
-    reaper.ShowMessageBox(preset_invalid_error, 'Item Modifiers - Error', 0)
+    reaper.ShowMessageBox(preset_invalid_error, 'ReaStack - Error', 0)
   else
     if not ret.is_modstk then
-      reaper.ShowMessageBox(preset_invalid_error, 'Item Modifiers - Error', 0)
+      reaper.ShowMessageBox(preset_invalid_error, 'ReaStack - Error', 0)
     else
       return true, ret.stack
     end
@@ -121,11 +121,20 @@ function get_modifier_stack_from_clipboard()
   return false, nil
 end
 
-local script_lines = [[dofile(reaper.GetResourcePath() .. '/Scripts/BirdBird ReaScript Testing/Item Modifiers/libraries/functional_console/base.lua')
+-- [ReaStack] the generated script loads base.lua from wherever ReaStack is installed (was a fixed BirdBird path)
+local function base_lua_expr()
+  local base = path .. 'functional_console/base.lua'
+  local res = reaper.GetResourcePath()
+  if base:sub(1, #res) == res then
+    return "reaper.GetResourcePath() .. " .. string.format('%q', base:sub(#res + 1))
+  end
+  return string.format('%q', base)
+end
+local script_lines = [[dofile(BASEBASE)
 local ret, err = ext_execute("CMDCMD", true)]]
 function generate_lua_script_from_stack(stack)
   local cmd_str = compile_modifier_stack(stack)
-  local script_str = script_lines:gsub("%C%M%D%C%M%D", cmd_str)
+  local script_str = script_lines:gsub("BASEBASE", function() return base_lua_expr() end):gsub("%C%M%D%C%M%D", function() return cmd_str end)
   local r, file_name = reaper.JS_Dialog_BrowseForSaveFile('Save generated script file', scripts_path, '', '.lua')
   if r == 1 then
     file_name = file_name .. '.lua'

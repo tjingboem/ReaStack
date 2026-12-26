@@ -68,19 +68,31 @@ function loop()
     dock = nil 
   end
   reaper.ImGui_SetNextWindowSize(ctx, 568, 775, reaper.ImGui_Cond_FirstUseEver())
-  visible, open = reaper.ImGui_Begin(ctx, window_data.title, false,  reaper.ImGui_WindowFlags_NoCollapse())
-  window_is_docked = reaper.ImGui_IsWindowDocked(ctx)
-  local dock_id = reaper.ImGui_GetWindowDockID(ctx)
-  
-  reset_scroll()
-  auto_save_dock(dock_id)
-  if window_is_docked then top_frame() end
-  custom_close_button()
-  close_context(window_is_docked)
-  settings_menu()
-
-  reaper.ImGui_PopStyleVar(ctx)
+  -- [ReaStack] the title bar can collapse the window (was NoCollapse) and has REAPER's own close button (was a custom 'x').
+  -- A collapsed window returns visible = false, and then nothing may be drawn into it, so everything is inside "if visible".
+  visible, open = reaper.ImGui_Begin(ctx, window_data.title, true)
   if visible then
+    window_is_docked = reaper.ImGui_IsWindowDocked(ctx)
+    local dock_id = reaper.ImGui_GetWindowDockID(ctx)
+    if not window_is_docked then -- "tjingboem productions", small and grey, at the right of the title bar, like his other tools
+      local label = 'tjingboem productions'
+      local wx, wy = reaper.ImGui_GetWindowPos(ctx)
+      local ww = reaper.ImGui_GetWindowWidth(ctx)
+      reaper.ImGui_PushFont(ctx, reastack_small_font)
+      local lw, lh = reaper.ImGui_CalcTextSize(ctx, label)
+      reaper.ImGui_PopFont(ctx)
+      local th = reaper.ImGui_GetFrameHeight(ctx)
+      reaper.ImGui_DrawList_AddTextEx(reaper.ImGui_GetForegroundDrawList(ctx), reastack_small_font, reastack_small_size,
+        wx + ww - lw - 28, wy + (th - lh) * 0.5, 0x8C8C8CFF, label)
+    end
+
+    reset_scroll()
+    auto_save_dock(dock_id)
+    if window_is_docked then top_frame() end
+    close_context(window_is_docked)
+    settings_menu()
+
+    reaper.ImGui_PopStyleVar(ctx)
     window_data.frame()
     reaper.ImGui_End(ctx)
   end

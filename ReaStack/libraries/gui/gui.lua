@@ -13,6 +13,7 @@ local listbox_offs = 29
 reaper.ImGui_AttachFont(ctx, font)
 reaper.ImGui_AttachFont(ctx, small_font)
 reaper.ImGui_AttachFont(ctx, big_font)
+reastack_small_font, reastack_small_size = small_font, small_size -- [ReaStack] for the grey credit in the title bar
 
 FLT_MIN, FLT_MAX = reaper.ImGui_NumericLimits_Float()
 
@@ -131,7 +132,7 @@ function top_frame()
     local draw_list = reaper.ImGui_GetWindowDrawList(ctx)
     reaper.ImGui_DrawList_AddRectFilled(draw_list, wx, wy, ww + wx, wy + 20, 0x181818FF)
     
-    local text = 'Item Modifiers'
+    local text = window_data.title or 'ReaStack' -- [ReaStack] was 'Item Modifiers'
     local text_w = reaper.ImGui_CalcTextSize(ctx, text)
     local x = reaper.ImGui_GetCursorPosX(ctx)
     local y = reaper.ImGui_GetCursorPosY(ctx)
