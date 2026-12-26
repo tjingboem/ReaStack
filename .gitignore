@@ -1,0 +1,5 @@
+# personal files ReaStack writes next to itself
+ReaStack/libraries/user_files/settings.json
+ReaStack/libraries/user_files/favourites.json
+ReaStack/libraries/user_files/user_modifiers.json
+ReaStack/libraries/functional_console/user_files/user_macros.txt
