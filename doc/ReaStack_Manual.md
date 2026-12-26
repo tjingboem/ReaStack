@@ -1,0 +1,164 @@
+# ReaStack
+
+## What ReaStack does
+
+ReaStack changes the selected items in the arrange by a stack of modifiers. A modifier is one simple operation: split the items, shuffle them, select some at random, stutter them, fade them out. Put several in a row and they work one after the other, each on what the one before left behind. The result is shown at once and changes while you move a slider. A drum loop becomes a new beat; a phrase becomes a stutter or a delay line of its own copies.
+
+ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). The stack, the modifiers, the command language and the Builder are his work. ReaStack adds:
+
+- **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse, Fade Out and Pitch Ramp got MIDI versions.
+- **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
+- **Fade Out (Selection).** One fade over all selected items together.
+- **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
+- **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
+
+Needs: ReaImGui and the ReaTeam Extensions (imgui.lua), like the original. Generate lua script needs js_ReaScriptAPI. It is an action in the Main section and works on the selected items in the arrange.
+
+![The ReaStack window: the modifier list on the left with the Basic group open, the stack on the right (Split, Shuffle Items, Select Random, Stutter, Select All, Fade Out (Selection)) with the buttons, the seed and the Steps row above it.](images/window.png)
+
+![What that stack made of one bar of a drum loop with seed 2026: eight pieces in a new order, some stuttered into three, and one fade over the second half.](images/result.png)
+
+## The window
+
+| Part | What it does |
+|---|---|
+| Filter | Type to find a modifier by name; (A) or (M) can be typed too. F puts the cursor in the box. |
+| Favourites, Special, Basic, Selection, All | The modifiers in groups. Click a header to open it, click a modifier to add it to the stack. Right-click a modifier for Favourite or Remove from favourites. |
+| Apply | Keeps the result and makes a step. |
+| Reset | Sets every modifier in the stack back to its default values. |
+| Clear | Takes the items back to how they were and empties the stack. |
+| Select | Starts the stack again on the items selected now. |
+| Save, Load, Copy | Stacks as files and on the clipboard (chapter "Saving a stack"). |
+| Seed, New | The seed number (chapter "Seed"). |
+| Steps | Back, Forward and the list of steps (chapter "Steps"). |
+| The stack | The modifiers in the order they work. Drag a header to move it, x removes it, the triangle folds it. |
+
+The title bar can be folded to a single line; the cross closes the window. Right-click the window for Dock and Undock. The title reads ReaStack, with a number when ReaSnap opened the window (ReaStack #1).
+
+## Working with a stack
+
+1. Select items in the arrange: one long item, or a row of items.
+2. Click a modifier in the list. The items change at once.
+3. Add more modifiers and move the sliders. Every change runs the whole stack again from the items as they were, so nothing piles up.
+4. Apply to keep the result, or Clear to go back.
+
+After Apply the stack stays in the window. The items made by Apply are selected; the next modifier starts from them.
+
+Every Apply adds " + ReaStack" to the take names, and keeps the stack and the seed on the items for ReaSnap.
+
+The selection modifiers matter: a modifier works on the items that are selected at that point in the stack. Select Random followed by Stutter stutters only the chosen items; Select All after it selects every item the stack made, so the next modifier works on all of them again.
+
+## Seed
+
+Everything random in the stack follows the seed: which items Select Random takes, the order of Shuffle Items, the colours of Color, the choices inside Beat Chopper.
+
+- **The number** can be typed (1 to 99999). The stack runs again when the box is left (Enter, Tab or a click elsewhere).
+- **New** draws another seed.
+- The seed is saved with a stack (Save, Copy as preset, Generate lua script), kept on the items with every Apply, and kept for the next time ReaStack opens.
+
+A result you like can be made again: the same items, the same stack, the same seed.
+
+## Steps
+
+Every Apply is kept as a step. The steps belong to the items an Apply made, are saved with the project and come back when such items are selected.
+
+- **< and >** go back and forward one step. The items of that step come back.
+- **The list** shows every step: its number, the modifiers that made it, the seed and the time. Choose a step to go there. Step 0 is the items before the first Apply.
+- **Hand edits** made in the arrange between two Applies become a step of their own, "hand edit", so going back loses nothing.
+- **An Apply made at an earlier step** ends the steps after it.
+- A group of items keeps 30 steps besides step 0; the oldest go first.
+
+The row says "Steps: Apply or Clear the stack first" while a stack is being tried, "Steps: none (select items made by an Apply)" when the selection has no steps, and "Steps: the selection holds items of several groups" when the selection mixes items of different Applies.
+
+## ReaSnap
+
+ReaStack is one of the scripts of ReaSnap.
+
+- **Launch** opens ReaStack; the window title gets a number (ReaStack #1).
+- **Close All** closes it.
+- **S** on the ReaStack row, with items selected that an Apply made: ReaStack opens with the stack and the seed of their last Apply, and the items go back to how they were just before it. The result is shown again, ready to change and Apply once more. If a ReaStack window is open, the new one takes its place.
+
+## Saving a stack
+
+- **Save** writes the stack with its seed to a .modstk file (in libraries/user_files/modifier_stacks by default).
+- **Load** has Load from file and Load from clipboard.
+- **Copy** has three choices:
+  - Copy as preset to clipboard: the stack as text, to paste in a message or load elsewhere.
+  - Copy as command to clipboard: the stack in the command language (chapter "The Builder").
+  - Generate lua script: asks for a file name and writes a script that runs the stack with its seed on the selected items (in libraries/user_files/generated_scripts by default). Load it in the Action list to give it a shortcut. Needs js_ReaScriptAPI.
+
+## The modifiers
+
+A modifier says (A) when it works on audio items only and (A/M) when it works on audio and MIDI items. Hover over a modifier for a note on what it does on MIDI. Modifiers of your own (Builder) have no label.
+
+### Basic
+
+| Modifier | What it does |
+|---|---|
+| Color (A/M) | Gives the selected items colours from a random gradient. |
+| Delete (A/M) | Deletes the selected items. |
+| Fade Out (A/M) | Gives each item a fade out, 0 to 2000 ms (100 by default). On MIDI items the notes in the fade get lower velocities, down to 1 at the end. |
+| Fix Overlaps (A/M) | Shortens each item so it ends where the next one starts. |
+| Fix Overlaps (Extend) (A/M) | Lengthens each item up to the next one; the last up to the end of the selection. |
+| Mute (A/M) | Mutes the selected items. |
+| Nudge (Beats), Nudge (Seconds) (A/M) | Moves the items later or earlier. |
+| Pitch Ramp (Rate) (A/M) | Audio: the playback rate goes up or down from item to item (pitch and speed). MIDI: each next item is transposed a little further; the speed stays. |
+| Repeat (A/M) | Copies the selection after itself, up to 31 times. |
+| Reverse (A/M) | Reverses the items. On MIDI items the notes and controllers are mirrored in time. |
+| Set Length (Beats), (Ratio), (Seconds) (A/M) | Sets the length of each item: in beats, as a part of its length, or in seconds. |
+| Shuffle Items (A/M) | Puts the items in a random order; Fix Overlaps on by default. |
+| Small Fade Out (A) | A 10 ms fade against clicks. |
+| Split (A/M) | Splits each item into equal parts, 1 to 16. |
+| Stutter (A/M) | Cuts each item into 1 to 20 equal parts that all play its beginning. |
+| Take Offset (Seconds) (A/M) | Moves the start inside the source. |
+| Tension (A/M) | Pushes the items towards the start or the end of the selection (-9.9 to 9.9). Fix Overlaps and Extend Gaps tidy up afterwards. |
+| Transpose (A/M) | Transposes the takes, -12 to 12 semitones. |
+| Volume (A/M) | Sets the item volume, -24 to 24 dB. |
+| Volume Ramp (A/M) | Each next item is louder or softer by the offset (dB). |
+
+### Selection
+
+These change which items the next modifiers work on. Index 1 is the first item.
+
+| Modifier | What it does |
+|---|---|
+| Delete At (A/M) | Deletes the item at the index. |
+| Deselect At (A/M) | Deselects the item at the index. |
+| Fade Out (Selection) (A/M) | One fade over all selected items together, from the first start to the last end, as a part of that span (100% = the whole span). Audio: the items get lower volumes along the fade, the last one a fade of its own. MIDI: the notes get lower velocities along the fade. |
+| Get Tag (A/M) | Selects the items kept under a tag name. |
+| Invert Selection (A/M) | Selects the items the stack made that were not selected, and the other way round. |
+| Pattern Selection (A/M) | Selects by a pattern of 1s and 0s that repeats over the items (1-0-1-0 takes every other item). |
+| Select All (A/M) | Selects every item the stack made. |
+| Select at (A/M) | Adds the item at the index to the selection. |
+| Select First, Select Last (A/M) | Keeps only the first or the last item selected. |
+| Select Muted Items (A/M) | Keeps only the muted items selected. |
+| Select Only At (A/M) | Selects only the item at the index. |
+| Select Random (A/M) | Keeps each item selected by the probability (0 to 1). Follows the seed. |
+| Tag (A/M) | Keeps the selected items under a tag name, for Get Tag later in the stack. |
+
+### Special
+
+Ready-made stacks of their own, each with a few sliders.
+
+| Modifier | What it does |
+|---|---|
+| Beat Chopper (A/M) | Splits into sixteenths, shuffles, and picks some for stutters, tuplets and an octave up; with a fade out and an extra shuffle. On MIDI items its fade lowers the velocities. |
+| Delay Builder (A/M) | Repeats the item as delay taps: time, number of taps, feedback (dB per tap), pitch per tap, and Pogo to bend the timing. On MIDI items its pitch transposes. |
+| Snare Roll Builder (A/M) | Builds a roll from the item: repeats, swing, pitch and tension, with a small fade. On MIDI items its pitch transposes; the small fade works on audio only. |
+
+## The Builder
+
+ReaStack Builder is a second action for making modifiers of your own. It first asks for a library file: modifiers.json (the factory modifiers) or user_modifiers.json (your own, in libraries/user_files). Choose user_modifiers.json to keep the factory list as it is.
+
+A modifier is a name, a tag (its group) and lines in the command language. Each line is a command, and after > a control and its label:
+
+- `spl > si 2 1 16 > Times` – Split, with an integer slider from 1 to 16 that starts at 2.
+- `fo > sd 100 0 2000 > Duration (ms)` – Fade Out, with a slider for decimals.
+- `rev > cb 1 > Enabled` – Reverse, with a checkbox that is on.
+
+The controls: si (integer slider), sd (decimal slider), cb (checkbox), inpi, inpd and inps (a box for an integer, a decimal or a text), and selp (the steps of a pattern). A line without a control runs as it is, so a modifier can hold a whole stack: look at Beat Chopper in modifiers.json for an example. Copy as command to clipboard gives the command line of a stack, a good start for a modifier of your own.
+
+## Credits
+
+- **Item Modifiers** by BirdBird, GPL-3.0: the stack, the modifiers, the command language, the Builder. Forum thread: https://forum.cockos.com/showthread.php?t=266975
+- **ReaStack** changes by tjingboem productions: A/M labels and the MIDI versions, Seed, Fade Out (Selection), Steps, ReaSnap, the window. ReaStack is free software under the GPL-3.0, like the original.
