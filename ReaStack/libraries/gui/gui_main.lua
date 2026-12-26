@@ -338,6 +338,18 @@ function item_modifiers_frame()
         --Header
         reaper.ImGui_SetNextItemOpen(ctx, true,  reaper.ImGui_Cond_Appearing())       
         local hr, hb = reaper.ImGui_CollapsingHeader(ctx, mod_label(mod) .. '##hdr', true) -- [ReaStack] with (A), (M) or (A/M)
+        do -- [ReaStack] the order number, at the right end of the header, left of the x
+          local x1, y1 = reaper.ImGui_GetItemRectMin(ctx)
+          local x2, y2 = reaper.ImGui_GetItemRectMax(ctx)
+          local num = tostring(i)
+          local tw, th = reaper.ImGui_CalcTextSize(ctx, num)
+          local fh = y2 - y1
+          local r = math.max(fh * 0.42, tw / 2 + 3) -- [ReaStack] in a round circle
+          local cx, cy = x2 - fh - r - 4, y1 + fh / 2
+          local dl = reaper.ImGui_GetWindowDrawList(ctx)
+          reaper.ImGui_DrawList_AddCircleFilled(dl, cx, cy, r, 0x4A7A6CFF)
+          reaper.ImGui_DrawList_AddText(dl, cx - tw / 2, cy - th / 2, reaper.ImGui_GetColor(ctx, reaper.ImGui_Col_Text()), num)
+        end
         mod_am_tooltip(mod)
 
         

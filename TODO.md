@@ -13,7 +13,8 @@ MIDI versions of Fade Out, Reverse, Pitch Ramp.
 | Special | Snare Roll Builder | | |
 | Basic | Color | | |
 | Basic | Delete | | |
-| Basic | Fade Out | | |
+| Level | Fade Out | 26 Dec | GOES (his word): a fade is a special case of Volume; old stacks load as Volume with shape Fade Out. |
+| Level | Fade In | 26 Dec | Not made: Volume with shape Fade In. |
 | Basic | Fix Overlaps | | |
 | Basic | Fix Overlaps (Extend) | | |
 | Basic | Mute | | |
@@ -26,17 +27,17 @@ MIDI versions of Fade Out, Reverse, Pitch Ramp.
 | Basic | Set Length (Ratio) | | |
 | Basic | Set Length (Seconds) | | |
 | Basic | Shuffle Items | | |
-| Basic | Small Fade Out | | |
+| Level | Small Fade Out | 26 Dec | GOES: preset Click guard of Volume. |
 | Basic | Split | | |
 | Basic | Stutter | | |
 | Basic | Take Offset (Seconds) | | |
 | Basic | Tension | | |
 | Basic | Transpose | | |
-| Basic | Volume | | |
-| Basic | Volume Ramp | | |
+| Level | Volume I/W | 26 Dec | THE level action (fades are shapes of it). Shape row: built-in Flat (default), Fade In, Fade Out, Swell, Ramp (no catalogue needed) + Latest / ReaCat... Range in dB; fades always reach silence. Item (smooth): Flat = item volume; Fade In/Out/Swell = REAPER item fades in % of each item (REAPER fade shapes, defaults Fade In 5%, Fade Out 10%, may overlap); Ramp/ReaCat = take volume envelope inside each audio item. Whole (steps): item volumes in steps over the span (% of the span, default 100%), real fade on the first item (Fade In) or last item (Fade Out). MIDI (both modes): velocities per note. Old stacks: Fade Out / Volume Ramp / Fade Out (Selection) load as Volume with that shape. PRESETS (his wish), each in Item and Whole: Flat, Fade In, Fade Out, Swell, Ramp up, Ramp down, Click guard (10 ms fade-out, Item only; replaces Small Fade Out); a preset sets shape + default length/range, the sliders stay free. Two Volumes can be stacked: one per Item, one over the Whole (item volumes multiply; item fades and the whole-steps add up). |
+| Level | Volume Ramp | 26 Dec | GOES: Volume with shape Ramp. |
 | Selection | Delete At | | |
 | Selection | Deselect At | | |
-| Selection | Fade Out (Selection) | | |
+| Selection | Fade Out (Selection) | 26 Dec | GOES: Volume [whole] with shape Fade Out. |
 | Selection | Get Tag | | |
 | Selection | Invert Selection | | |
 | Selection | Pattern Selection | | |
@@ -60,7 +61,7 @@ His answers (26 Dec 2026):
 - Span: each TRACK gets its own span (first start to last end of the selected items on that track).
 - Gaps in the selection: optional (a checkbox: the curve runs through the gaps by time, or skips them).
 - Whole = STEPS (one value per item); Item = SMOOTH (a real fade, a course inside each item). Holds for the fades on audio
-  (Whole: item volumes in steps, as Fade Out (Selection) now), the fades on MIDI (Whole: velocities by item, Item: by note time)
+  (Whole: item volumes in steps, as Fade Out (Selection) now), the fades on MIDI (both modes: velocities per note, his answer to Q4 of Fade Out)
   and the ramps.
 - Pan on MIDI: CC10.
 - Reverse [whole] on MIDI: mirror the item positions and the notes inside each item.

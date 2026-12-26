@@ -31,7 +31,7 @@ Needs: ReaImGui and the ReaTeam Extensions (imgui.lua), like the original. Gener
 | Save, Load, Copy | Stacks as files and on the clipboard (chapter "Saving a stack"). |
 | Seed, New | The seed number (chapter "Seed"). |
 | Steps | Back, Forward and the list of steps (chapter "Steps"). |
-| The stack | The modifiers in the order they work. Drag a header to move it, x removes it, the triangle folds it. |
+| The stack | The modifiers in the order they work, numbered in the circle at the right of each header. Drag a header to move it, x removes it, the triangle folds it. |
 
 The title bar can be folded to a single line; the cross closes the window. Right-click the window for Dock and Undock. The title reads ReaStack, with a number when ReaSnap opened the window (ReaStack #1).
 
@@ -45,6 +45,12 @@ The title bar can be folded to a single line; the cross closes the window. Right
 After Apply the stack stays in the window. The items made by Apply are selected; the next modifier starts from them.
 
 Every Apply adds " + ReaStack" to the take names, and keeps the stack and the seed on the items for ReaSnap.
+
+### The order of the stack
+
+The modifiers work from top to bottom, in the order of their numbers (the circle at the right of each header), and the order changes the result. Split and then Fade Out gives every piece a fade; Fade Out and then Split leaves the fade on the last piece of each item only.
+
+To change the order, drag a modifier by its header (the bar with its name) and drop it on another header. The numbers in the circles follow, and the stack runs again at once in the new order.
 
 The selection modifiers matter: a modifier works on the items that are selected at that point in the stack. Select Random followed by Stutter stutters only the chosen items; Select All after it selects every item the stack made, so the next modifier works on all of them again.
 
