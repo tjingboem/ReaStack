@@ -32,7 +32,7 @@ end
 function copy_context()
   if reaper.ImGui_MenuItem(ctx, 'Copy as preset to clipboard') then
     local tbl = deepcopy(modifier_stack)
-    local n_tbl = {stack = tbl, is_modstk = true}
+    local n_tbl = {stack = tbl, is_modstk = true, seed = get_seed()}
     local tstr = json.encode(n_tbl)
     reaper.ImGui_SetClipboardText(ctx, tstr)
   end
@@ -50,8 +50,9 @@ end
 
 function load_context()
   if reaper.ImGui_MenuItem(ctx, 'Load from file') then
-    local r, stack = load_modifier_stack()
+    local r, stack, stack_seed = load_modifier_stack()
     if r then
+      if stack_seed then ext_set_seed(stack_seed) end
       if #modifier_stack ~= 0 then
         unselect_all_items()
       end
@@ -63,8 +64,9 @@ function load_context()
     end    
   end
   if reaper.ImGui_MenuItem(ctx, 'Load from clipboard') then
-    local ret, stack = get_modifier_stack_from_clipboard()
+    local ret, stack, stack_seed = get_modifier_stack_from_clipboard()
     if ret then
+      if stack_seed then ext_set_seed(stack_seed) end
       if #modifier_stack ~= 0 then
         unselect_all_items()
       end
@@ -110,7 +112,7 @@ function draw_mods(mods, filter)
 end
 
 function buttons()
-    local button_spacing = 25
+    local button_spacing = 14 -- [ReaStack] was 25; with Seed on its own row the buttons fit the window
     reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_FramePadding(), 5, 4)
     if reaper.ImGui_Button(ctx, 'Apply') then
       ext_select_all()
@@ -133,12 +135,6 @@ function buttons()
     end
     colored_frame(0xFFFFFF20)
     reaper.ImGui_SameLine(ctx, 0, button_spacing)
-    if reaper.ImGui_Button(ctx, 'Seed') then
-      ext_reset_seed()
-      exec = true
-    end
-    colored_frame(0xFFFFFF20)
-    reaper.ImGui_SameLine(ctx)
     if reaper.ImGui_Button(ctx, 'Select') then
       ext_clear(true)
       ext_reset()
@@ -165,6 +161,30 @@ function buttons()
       reaper.ImGui_OpenPopup(ctx, 'Copy Menu')
     end
     colored_frame(0xFFFFFF20)
+
+    -- [ReaStack] Seed: the number is shown and can be typed; New draws another one. Same stack + same seed = same result.
+    reaper.ImGui_AlignTextToFramePadding(ctx)
+    reaper.ImGui_Text(ctx, 'Seed')
+    reaper.ImGui_SameLine(ctx)
+    reaper.ImGui_SetNextItemWidth(ctx, 70)
+    local changed, typed = reaper.ImGui_InputInt(ctx, '##seed', get_seed(), 0, 0)
+    colored_frame(0xFFFFFF20)
+    if reaper.ImGui_IsItemHovered(ctx) then
+      reaper.ImGui_SetTooltip(ctx, 'The seed of everything random in the stack (1 to ' .. SEED_MAX .. ').\nThe same stack with the same seed gives the same result.\nSaved with a stack, and kept for the next time.')
+    end
+    if changed then seed_typing = typed end -- while typing: kept aside; used when the box is left (Enter, Tab or a click elsewhere)
+    if seed_typing and reaper.ImGui_IsItemDeactivated(ctx) then
+      if seed_typing ~= get_seed() then ext_set_seed(seed_typing); exec = true end
+      seed_typing = nil
+    end
+    reaper.ImGui_SameLine(ctx)
+    if reaper.ImGui_Button(ctx, 'New') then
+      ext_reset_seed()
+      exec = true
+    end
+    colored_frame(0xFFFFFF20)
+    if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Draw a new seed') end
+
     reaper.ImGui_Separator(ctx)
     reaper.ImGui_PopStyleVar(ctx)
 end
@@ -253,14 +273,6 @@ function item_modifiers_frame()
   --Stack
   if reaper.ImGui_BeginChild(ctx, 'Command Builder', stack_width, h, true) then
     
-    
-    --Title
-    push_big_font()
-    reaper.ImGui_Separator(ctx)
-    centered_text('STACK')
-    reaper.ImGui_Separator(ctx)
-    pop_big_font()
-
     
     --Stack buttons
     buttons()

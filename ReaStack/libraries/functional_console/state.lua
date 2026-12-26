@@ -47,6 +47,7 @@ function fc_run(input)
     reaper.PreventUIRefresh(1)
     if not no_reset then fc_reset_to_initial_state() end
     fc_push_items()
+    init_random() -- [ReaStack] every run starts from the seed, also the first one
     
     reaper.Undo_BeginBlock()
     execute_reactive_stack()
@@ -79,7 +80,11 @@ function split(times)
     local div = length/times
     local new_item = item
     for i = 1, times - 1 do
-      new_item = reaper.SplitMediaItem(new_item, pos + div*i)
+      -- [ReaStack] REAPER gives no item back when it cannot split (a locked item, or a piece too short to split again):
+      -- then this item stays as it is (was: an error that stopped the script)
+      local right = reaper.SplitMediaItem(new_item, pos + div*i)
+      if not right then break end
+      new_item = right
       table.insert(new_items, new_item)
     end
   end

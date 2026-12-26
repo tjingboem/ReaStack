@@ -373,6 +373,10 @@ function ext_reset_seed()
   reset_seed()
 end
 
+function ext_set_seed(n) -- [ReaStack] for saved stacks and generated scripts
+  set_seed(n)
+end
+
 function ext_clear_external_selections()
   reaper.Main_OnCommand(40289, 0)
   fc_reset_to_initial_state()

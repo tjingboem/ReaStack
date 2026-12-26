@@ -45,7 +45,7 @@ function save_modifier_stack(stack, name)
   
   local full_path = stack_path .. name .. format
   local new_file = io.open(full_path, 'w')
-  local d = json.encode(stack_new)
+  local d = json.encode({stack = stack_new, seed = get_seed()}) -- [ReaStack] the seed goes with the stack (was: the stack alone)
   new_file:write(d)
   new_file:close()
 end
@@ -98,6 +98,8 @@ function load_modifier_stack()
     else
       local st = stack:read("*all")
       st_json = json.decode(st)
+      -- [ReaStack] a stack with its seed ({stack, seed}), or an older file with the stack alone
+      if type(st_json) == 'table' and st_json.stack then return true, st_json.stack, st_json.seed end
       return true, st_json
     end
   else
@@ -115,7 +117,7 @@ function get_modifier_stack_from_clipboard()
     if not ret.is_modstk then
       reaper.ShowMessageBox(preset_invalid_error, 'ReaStack - Error', 0)
     else
-      return true, ret.stack
+      return true, ret.stack, ret.seed
     end
   end
   return false, nil
@@ -131,10 +133,11 @@ local function base_lua_expr()
   return string.format('%q', base)
 end
 local script_lines = [[dofile(BASEBASE)
+ext_set_seed(SEEDSEED)
 local ret, err = ext_execute("CMDCMD", true)]]
 function generate_lua_script_from_stack(stack)
   local cmd_str = compile_modifier_stack(stack)
-  local script_str = script_lines:gsub("BASEBASE", function() return base_lua_expr() end):gsub("%C%M%D%C%M%D", function() return cmd_str end)
+  local script_str = script_lines:gsub("BASEBASE", function() return base_lua_expr() end):gsub("SEEDSEED", tostring(get_seed())):gsub("%C%M%D%C%M%D", function() return cmd_str end)
   local r, file_name = reaper.JS_Dialog_BrowseForSaveFile('Save generated script file', scripts_path, '', '.lua')
   if r == 1 then
     file_name = file_name .. '.lua'
