@@ -14,7 +14,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 Needs: ReaImGui and the ReaTeam Extensions (imgui.lua), like the original. Generate lua script needs js_ReaScriptAPI. It is an action in the Main section and works on the selected items in the arrange.
 
-![The ReaStack window: the modifier list on the left with the Basic group open (Volume has the I and W buttons), the stack on the right: Split, Volume per Item (Fade Out, dark green) and Volume over the Whole selection (a curve from ReaCat, dark red), with the buttons, the seed and the Steps row above it.](images/window.png)
+![The ReaStack window: the modifier list on the left with the Level and Cut groups open (Volume has the I and W buttons), the stack on the right: Split, Volume per Item (Fade Out, dark green) and Volume over the Whole selection (a curve from ReaCat, dark red), with the buttons, the seed and the Steps row above it.](images/window.png)
 
 ![What that stack made of one bar of a drum loop: eight pieces, each with a short fade-out, and their volumes following the curve.](images/result.png)
 
@@ -23,7 +23,7 @@ Needs: ReaImGui and the ReaTeam Extensions (imgui.lua), like the original. Gener
 | Part | What it does |
 |---|---|
 | Filter | Type to find a modifier by name; (A) or (M) can be typed too. F puts the cursor in the box. |
-| Favourites, Special, Basic, Selection, All | The modifiers in groups. Click a header to open it, click a modifier to add it to the stack. Right-click a modifier for Favourite or Remove from favourites. |
+| Favourites, Level, Pitch, Cut, Time, Selection, Specials, All | The modifiers in groups, by what they do. Click a header to open it, click a modifier to add it to the stack. Right-click a modifier for Favourite or Remove from favourites. |
 | Apply | Keeps the result and makes a step. |
 | Reset | Sets every modifier in the stack back to its default values. |
 | Clear | Takes the items back to how they were and empties the stack. |
@@ -113,7 +113,7 @@ Two Volumes can be stacked: one per Item and one over the Whole selection. For e
 | Preset | Per Item | Whole selection |
 |---|---|---|
 | Flat | The same change in dB on every item. | The same. |
-| Fade In | A fade-in on each item, as a part of its length (5% by default), with a fade shape. | One fade-in from silence over the start of the passage (100% = the whole passage); the first item gets a real fade-in. |
+| Fade In | A fade-in on each item, as a part of its length (5% by default), with a fade shape: Linear, Fast (the level changes early), Slow (late), S-curve or S-curve (steep). | One fade-in from silence over the start of the passage (100% = the whole passage); the first item gets a real fade-in. |
 | Fade Out | A fade-out on each item (10% by default), with a fade shape. | One fade-out to silence over the end of the passage; the last item gets a real fade-out. |
 | Swell | A fade-in and a fade-out on each item. | Up and down over the passage. |
 | Ramp up, Ramp down | A rise or fall of the Range (dB) inside each item. | A rise or fall from item to item: the first item stays as it is, the next ones change step by step. |
@@ -126,6 +126,8 @@ The small picture under the controls shows the course of the preset.
 
 ### A curve from ReaCat
 
+Latest and ReaCat... sit at the right of the small picture.
+
 - **Latest** takes the newest curve of the catalogue: the curve another tool just sent (a ReaAC module, ReaNvelopes, MinervaCL) or the one sent with Send To Script in the ReaCat window.
 - **ReaCat...** opens the catalogue as thumbnails; click a curve to take it.
 
@@ -133,33 +135,48 @@ The curve becomes the preset Curve. Range (dB, also negative) sets how far it go
 
 ### On MIDI items
 
-The velocities of the notes change, note by note, in both modes. Fades go down to velocity 1 (a note right at the start of a Fade In gets velocity 1). For ramps and curves one dB is about 3 velocity steps. Flat changes the item volume; Click guard works on audio only.
+The velocities of the notes change, note by note, in both modes. A Fade Out goes down to velocity 1; a Fade In starts a little above silence (a note right at the start keeps 15% of its velocity). For ramps and curves one dB is about 3 velocity steps. Flat changes the item volume; Click guard works on audio only.
 
 ## The modifiers
 
 A modifier says (A) when it works on audio items only and (A/M) when it works on audio and MIDI items. Hover over a modifier for a note on what it does on MIDI. Modifiers of your own (Builder) have no label.
 
-### Basic
+### Level
 
 | Modifier | What it does |
 |---|---|
-| Color (A/M) | Gives the selected items colours from a random gradient. |
+| Mute (A/M) | Mutes the selected items. |
+| Volume (A/M) | Level, fades, swell, ramps and curves, per Item or over the Whole selection (chapter "Volume"). |
+
+### Pitch
+
+| Modifier | What it does |
+|---|---|
+| Pitch Ramp (Rate) (A/M) | Audio: the playback rate goes up or down from item to item (pitch and speed). MIDI: each next item is transposed a little further; the speed stays. |
+| Transpose (A/M) | Transposes the takes, -12 to 12 semitones. |
+
+### Cut
+
+| Modifier | What it does |
+|---|---|
 | Delete (A/M) | Deletes the selected items. |
+| Delete At (A/M) | Deletes the item at the index (1 = the first item). |
+| Repeat (A/M) | Copies the selection after itself, up to 31 times. |
+| Split (A/M) | Splits each item into equal parts, 1 to 16. |
+| Stutter (A/M) | Cuts each item into 1 to 20 equal parts that all play its beginning. |
+
+### Time
+
+| Modifier | What it does |
+|---|---|
 | Fix Overlaps (A/M) | Shortens each item so it ends where the next one starts. |
 | Fix Overlaps (Extend) (A/M) | Lengthens each item up to the next one; the last up to the end of the selection. |
-| Mute (A/M) | Mutes the selected items. |
 | Nudge (Beats), Nudge (Seconds) (A/M) | Moves the items later or earlier. |
-| Pitch Ramp (Rate) (A/M) | Audio: the playback rate goes up or down from item to item (pitch and speed). MIDI: each next item is transposed a little further; the speed stays. |
-| Repeat (A/M) | Copies the selection after itself, up to 31 times. |
 | Reverse (A/M) | Reverses the items. On MIDI items the notes and controllers are mirrored in time. |
 | Set Length (Beats), (Ratio), (Seconds) (A/M) | Sets the length of each item: in beats, as a part of its length, or in seconds. |
 | Shuffle Items (A/M) | Puts the items in a random order; Fix Overlaps on by default. |
-| Split (A/M) | Splits each item into equal parts, 1 to 16. |
-| Stutter (A/M) | Cuts each item into 1 to 20 equal parts that all play its beginning. |
 | Take Offset (Seconds) (A/M) | Moves the start inside the source. |
 | Tension (A/M) | Pushes the items towards the start or the end of the selection (-9.9 to 9.9). Fix Overlaps and Extend Gaps tidy up afterwards. |
-| Transpose (A/M) | Transposes the takes, -12 to 12 semitones. |
-| Volume (A/M) | Level, fades, swell, ramps and curves, per Item or over the Whole selection (chapter "Volume"). |
 
 ### Selection
 
@@ -167,7 +184,6 @@ These change which items the next modifiers work on. Index 1 is the first item.
 
 | Modifier | What it does |
 |---|---|
-| Delete At (A/M) | Deletes the item at the index. |
 | Deselect At (A/M) | Deselects the item at the index. |
 | Get Tag (A/M) | Selects the items kept under a tag name. |
 | Invert Selection (A/M) | Selects the items the stack made that were not selected, and the other way round. |
@@ -180,14 +196,15 @@ These change which items the next modifiers work on. Index 1 is the first item.
 | Select Random (A/M) | Keeps each item selected by the probability (0 to 1). Follows the seed. |
 | Tag (A/M) | Keeps the selected items under a tag name, for Get Tag later in the stack. |
 
-### Special
+### Specials
 
-Ready-made stacks of their own, each with a few sliders.
+Ready-made stacks of their own, each with a few sliders, and the modifiers that fit no group.
 
 | Modifier | What it does |
 |---|---|
 | Beat Chopper (A/M) | Splits into sixteenths, shuffles, and picks some for stutters, tuplets and an octave up; with a fade out and an extra shuffle. On MIDI items its fade lowers the velocities. |
 | Delay Builder (A/M) | Repeats the item as delay taps: time, number of taps, feedback (dB per tap), pitch per tap, and Pogo to bend the timing. On MIDI items its pitch transposes. |
+| Color (A/M) | Gives the selected items colours from a random gradient. |
 | Snare Roll Builder (A/M) | Builds a roll from the item: repeats, swing, pitch and tension, with a small fade. On MIDI items its pitch transposes; the small fade works on audio only. |
 
 ## The Builder

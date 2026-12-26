@@ -130,5 +130,6 @@ the non-destructive route. Which actions are better as an automation item (non-d
 4. Steps: done 26 Dec (libraries/steps.lua), tested by him.
 5. ReaSnap: done 26 Dec (Launcher row + icon, Close All, numbering, S reopens the last Apply, + ReaStack in take names).
 6. Manual: doc/ReaStack_Manual.md + doc/ReaStack.odt written 26 Dec (PDF export his). Michaela entry: see 8.
-7. Item / Whole (design above). Volume BUILT 27 Dec (libraries/volume.lua + volume_shape in basic_commands.lua, command vol; ReaCat.lua/ReaCatPicker.lua copies loaded with the native ImGui functions); engine tested by script in a test REAPER, his test pending. Not built yet: gaps checkbox, draggable shape start, the regrouping of the list.
+7. Item / Whole (design above). Volume BUILT 27 Dec (libraries/volume.lua + volume_shape in basic_commands.lua, command vol; ReaCat.lua/ReaCatPicker.lua copies loaded with the native ImGui functions); engine tested by script in a test REAPER, his test pending. Not built yet: gaps checkbox, draggable shape start.
+   27 Dec: list REGROUPED (Level, Pitch, Cut, Time, Selection, Specials; Color in Specials); fade shapes measured in REAPER and the menu reduced to the five distinct ones (Linear, Fast, Slow, S-curve, S-curve steep; shapes 2-4 are linear at curvature 0).
 8. Michaela entry: michaela_tools.txt + Michaela.md rows written 27 Dec.

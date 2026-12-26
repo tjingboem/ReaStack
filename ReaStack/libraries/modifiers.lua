@@ -192,19 +192,27 @@ function sort_mods_alphabetically(tag_tbl)
 end
 
 function chunk_modifiers_by_tag(modifiers)
+  -- [ReaStack] groups by what a modifier does (27 Dec 2026; were Special, Basic, Selection). A tag of a modifier of your own
+  -- that is not in this list gets a group of its own after All; the old tag Special counts as Specials.
   local tbl = {
     {tag = 'Favourites', mods = {}},
-    {tag = 'Special', mods = {}},
-    {tag = 'Basic', mods = {}},
+    {tag = 'Level', mods = {}},
+    {tag = 'Pitch', mods = {}},
+    {tag = 'Cut', mods = {}},
+    {tag = 'Time', mods = {}},
     {tag = 'Selection', mods = {}},
+    {tag = 'Specials', mods = {}},
     {tag = 'All', mods = {}},
   }
+  local all = tbl[8].mods
+  tbl.all = all
   for i = 1, #modifiers do 
     local m = modifiers[i]
     local is_favourited = false
     if m.tags then
       for j = 1, #m.tags do 
         local tag = m.tags[j]
+        if tag == 'Special' then tag = 'Specials' end
         is_favourited = is_favourited or tag == 'Favourites'
         add_modifier_to_tag(tbl, m, tag)
       end
@@ -212,7 +220,7 @@ function chunk_modifiers_by_tag(modifiers)
     if not is_favourited and favourites[m.name] then
       table.insert(tbl[1].mods, m)
     end
-    table.insert(tbl[5].mods, m)
+    table.insert(all, m)
   end
   for i = 1, #tbl do
     sort_mods_alphabetically(tbl[i])

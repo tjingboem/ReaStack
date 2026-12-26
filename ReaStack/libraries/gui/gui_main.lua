@@ -301,7 +301,7 @@ function item_modifiers_frame()
         end
       else
         --Draw search query
-        local mods = modifier_table[5].mods
+        local mods = modifier_table.all -- [ReaStack] the group All (was [5])
         exec = draw_mods(mods, filter) or exec
       end
       reaper.ImGui_EndListBox(ctx)

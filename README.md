@@ -27,6 +27,7 @@ https://forum.cockos.com/showthread.php?t=266975
   per Item or over the Whole selection (green I / red W in the list, dark green / dark red headers, right-click
   a header to switch). Fade Out, Volume Ramp, Small Fade Out and Fade Out (Selection) left the list; saved stacks
   that hold them still run.
+- The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).
 - Manual: `doc/ReaStack.odt` (source `doc/ReaStack_Manual.md`, built with `tools/make_manual.py`).
 
 ## Install

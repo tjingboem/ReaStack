@@ -7,7 +7,8 @@
 VolumeCtl = {}
 
 local NAMES = { 'Flat', 'Fade In', 'Fade Out', 'Swell', 'Ramp up', 'Ramp down', 'Click guard', 'Curve' }
-local FADE_SHAPES = { 'Linear', 'Fast start', 'Slow start', 'Fast start (steep)', 'Slow start (steep)', 'S-curve', 'S-curve (steep)' }
+-- Fast = the level changes early, Slow = late (basic_commands.lua maps them to REAPER's shapes, measured 27 Dec 2026)
+local FADE_SHAPES = { 'Linear', 'Fast', 'Slow', 'S-curve', 'S-curve (steep)' }
 local SAMPLES = 33
 
 -- ReaCat: the catalogue core and the picker, loaded with the native ImGui functions (ReaStack runs under the 0.6 shim,
@@ -112,11 +113,22 @@ local function curve_values(ct)
 end
 
 -- the course of the preset as 0..1 over x (for the small picture)
+-- the course of a fade from 0 to 1 over u (0..1) for each fade shape; out = a fade-out (read backwards)
+local function fade_course(fs, u, out)
+  u = math.max(0, math.min(1, u))
+  if fs == 1 then if out then return u * u end return 1 - (1 - u) * (1 - u) end   -- Fast: the change comes early
+  if fs == 2 then if out then return 1 - (1 - u) * (1 - u) end return u * u end   -- Slow: the change comes late
+  if fs == 3 then return u * u * (3 - 2 * u) end
+  if fs == 4 then local v = u * u * (3 - 2 * u); return v * v * (3 - 2 * v) end
+  return u
+end
+
 local function preview_fn(ct)
   local p, pct = num(ct.preset, 1), math.max(0.001, math.min(100, num(ct.pct, 10)) / 100)
-  if p == 2 then return function(x) return math.min(1, x / pct) end end
-  if p == 3 then return function(x) return math.min(1, (1 - x) / pct) end end
-  if p == 4 then return function(x) return math.min(1, x / (pct / 2), (1 - x) / (pct / 2)) end end
+  local fs = ct.whole and 0 or num(ct.fshape, 0)
+  if p == 2 then return function(x) return fade_course(fs, x / pct, false) end end
+  if p == 3 then return function(x) return fade_course(fs, (1 - x) / pct, true) end end
+  if p == 4 then return function(x) return math.min(fade_course(fs, x / (pct / 2), false), fade_course(fs, (1 - x) / (pct / 2), true)) end end
   if p == 5 then return function(x) return x end end
   if p == 6 then return function(x) return 1 - x end end
   if p == 8 then
@@ -134,7 +146,7 @@ end
 
 local function draw_preview(ct)
   local fn = preview_fn(ct)
-  if not fn then return end
+  if not fn then return false end
   local w = math.min(reaper.ImGui_GetContentRegionAvail(ctx), 240)
   local h = 34
   local x0, y0 = reaper.ImGui_GetCursorScreenPos(ctx)
@@ -151,6 +163,7 @@ local function draw_preview(ct)
     px, py = sx, sy
   end
   reaper.ImGui_Dummy(ctx, w, h)
+  return true
 end
 
 function VolumeCtl.draw(c)
@@ -182,7 +195,7 @@ function VolumeCtl.draw(c)
     rv, ct.db = reaper.ImGui_SliderDouble(ctx, 'dB', num(ct.db, 0), -24, 24, '%.1f')
     changed = changed or rv
   elseif p >= 2 and p <= 4 then
-    rv, ct.pct = reaper.ImGui_SliderDouble(ctx, ct.whole and 'Length (% of the span)' or 'Length (% of each item)', num(ct.pct, 10), 0, 100, '%.0f')
+    rv, ct.pct = reaper.ImGui_SliderDouble(ctx, ct.whole and 'Length (% of span)' or 'Length (% of item)', num(ct.pct, 10), 0, 100, '%.0f')
     changed = changed or rv
     if not ct.whole then
       reaper.ImGui_SetNextItemWidth(ctx, 180)
@@ -203,9 +216,8 @@ function VolumeCtl.draw(c)
     changed = changed or rv
   end
 
-  draw_preview(ct)
-
-  -- a curve from ReaCat: Latest, or pick one
+  -- the picture, with Latest and ReaCat... at its right (a curve from ReaCat: the newest, or pick one)
+  if draw_preview(ct) then reaper.ImGui_SameLine(ctx, 0, 8) end
   if ReaCatRx then
     local taken
     if reaper.ImGui_Button(ctx, 'Latest') then

@@ -777,6 +777,25 @@ local function mul_vol(item, g)
   reaper.SetMediaItemInfo_Value(item, 'D_VOL', reaper.GetMediaItemInfo_Value(item, 'D_VOL') * math.max(g, 0.0001))
 end
 
+-- the fade shapes of the menu (0 Linear, 1 Fast, 2 Slow, 3 S-curve, 4 S-curve steep) as REAPER's shape number and curvature,
+-- measured in REAPER 7.86 (27 Dec 2026): shapes 2 to 4 are linear at curvature 0, so Fast and Slow use shape 1 at 0 and
+-- shape 2 at +1 or -1. Fast = the level changes early (a fade-in rises fast, a fade-out falls fast); Slow = late.
+local FADE_IN  = { {0, 0}, {1, 0}, {2, 1},  {5, 0}, {6, 0} }
+local FADE_OUT = { {0, 0}, {2, -1}, {1, 0}, {5, 0}, {6, 0} }
+local function set_fade(item, out, len, fshape)
+  local t = (out and FADE_OUT or FADE_IN)[fshape + 1] or { 0, 0 }
+  if out then
+    reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', len)
+    reaper.SetMediaItemInfo_Value(item, 'C_FADEOUTSHAPE', t[1]); reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTDIR', t[2])
+  else
+    reaper.SetMediaItemInfo_Value(item, 'D_FADEINLEN', len)
+    reaper.SetMediaItemInfo_Value(item, 'C_FADEINSHAPE', t[1]); reaper.SetMediaItemInfo_Value(item, 'D_FADEINDIR', t[2])
+  end
+end
+
+-- a MIDI fade-in starts a little above silence: a note right at the start keeps 15% of its velocity (his wish, 27 Dec 2026)
+FADE_IN_FLOOR = 0.15
+
 -- Whole fades on one track: out = true for a fade-out at the end, false for a fade-in at the start; len in seconds
 local function vol_whole_fade(items, s, e, len, out)
   if len <= 0 then return end
@@ -793,20 +812,20 @@ local function vol_whole_fade(items, s, e, len, out)
     local mt = midi_take(item)
     if mt then
       if out then vol_scale_note_velocities(mt, gain, math.max(p, z), math.min(ie, e))
-      else vol_scale_note_velocities(mt, gain, math.max(p, s), math.min(ie, z)) end
+      else vol_scale_note_velocities(mt, function(t) return math.max(FADE_IN_FLOOR, gain(t)) end, math.max(p, s), math.min(ie, z)) end
     elseif out and ie > z then
       if p >= z then
         mul_vol(item, gain(p + l / 2))
-        if ie >= e - 1e-9 then reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', l); reaper.SetMediaItemInfo_Value(item, 'C_FADEOUTSHAPE', 0) end
+        if ie >= e - 1e-9 then set_fade(item, true, l, 0) end
       elseif ie >= e - 1e-9 then -- one item holds the start of the fade and the end of the span
-        reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', ie - z); reaper.SetMediaItemInfo_Value(item, 'C_FADEOUTSHAPE', 0)
+        set_fade(item, true, ie - z, 0)
       end
     elseif (not out) and p < z then
       if ie <= z then
         mul_vol(item, gain(p + l / 2))
-        if p <= s + 1e-9 then reaper.SetMediaItemInfo_Value(item, 'D_FADEINLEN', l); reaper.SetMediaItemInfo_Value(item, 'C_FADEINSHAPE', 0) end
+        if p <= s + 1e-9 then set_fade(item, false, l, 0) end
       elseif p <= s + 1e-9 then -- one item holds the start of the span and the end of the fade
-        reaper.SetMediaItemInfo_Value(item, 'D_FADEINLEN', z - p); reaper.SetMediaItemInfo_Value(item, 'C_FADEINSHAPE', 0)
+        set_fade(item, false, z - p, 0)
       end
     end
   end
@@ -816,7 +835,7 @@ function volume_shape(whole, preset, db, pct, range, fshape, curve)
   whole = (tonumber(whole) or 0) == 1
   preset = math.floor(tonumber(preset) or 1)
   db, pct, range = tonumber(db) or 0, math.max(0, tonumber(pct) or 0), tonumber(range) or 0
-  fshape = math.max(0, math.min(6, math.floor(tonumber(fshape) or 0)))
+  fshape = math.max(0, math.min(4, math.floor(tonumber(fshape) or 0)))
   local items = get_selected_items()
   if #items == 0 then return end
 
@@ -828,8 +847,7 @@ function volume_shape(whole, preset, db, pct, range, fshape, curve)
   if preset == 7 then -- Click guard: 10 ms fade-out on each audio item
     for i = 1, #items do
       if not midi_take(items[i]) then
-        reaper.SetMediaItemInfo_Value(items[i], 'D_FADEOUTLEN', 0.01)
-        reaper.SetMediaItemInfo_Value(items[i], 'C_FADEOUTSHAPE', 0)
+        set_fade(items[i], true, 0.01, 0)
       end
     end
     return
@@ -848,17 +866,11 @@ function volume_shape(whole, preset, db, pct, range, fshape, curve)
         local fin = (preset == 2) and l * pct / 100 or (preset == 4) and l * pct / 200 or 0
         local fout = (preset == 3) and l * pct / 100 or (preset == 4) and l * pct / 200 or 0
         if mt then
-          if fin > 0 then vol_scale_note_velocities(mt, function(t) return math.max(0, math.min(1, (t - p) / fin)) end, p, p + fin) end
+          if fin > 0 then vol_scale_note_velocities(mt, function(t) return math.max(FADE_IN_FLOOR, math.min(1, (t - p) / fin)) end, p, p + fin) end
           if fout > 0 then midi_fade_out(item, mt, fout) end
         else
-          if fin > 0 then
-            reaper.SetMediaItemInfo_Value(item, 'D_FADEINLEN', fin)
-            reaper.SetMediaItemInfo_Value(item, 'C_FADEINSHAPE', fshape)
-          end
-          if fout > 0 then
-            reaper.SetMediaItemInfo_Value(item, 'D_FADEOUTLEN', fout)
-            reaper.SetMediaItemInfo_Value(item, 'C_FADEOUTSHAPE', fshape)
-          end
+          if fin > 0 then set_fade(item, false, fin, fshape) end
+          if fout > 0 then set_fade(item, true, fout, fshape) end
         end
       elseif fn then
         local c0 = fn(0)
