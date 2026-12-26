@@ -273,14 +273,14 @@ function item_modifiers_frame()
           local tag = modifier_table[j].tag
           local mods = modifier_table[j].mods
           if reaper.ImGui_CollapsingHeader(ctx, tag, false) then
-            exec = draw_mods(mods)
+            exec = draw_mods(mods) or exec
           end
           reaper.ImGui_PopID(ctx)
         end
       else
         --Draw search query
         local mods = modifier_table[5].mods
-        exec = draw_mods(mods, filter)
+        exec = draw_mods(mods, filter) or exec
       end
       reaper.ImGui_EndListBox(ctx)
     end
