@@ -140,4 +140,5 @@ the non-destructive route. Which actions are better as an automation item (non-d
    27 Dec: Swing BUILT (SwingCtl, swing_shape / command swg; Time group); tested by script (66.7% = +83 ms at 120 BPM 1/8, 60% = +50 ms, Rising Item/Whole, Quantize undoes it), screenshot.
    27 Dec: Time warp BUILT (TimewarpCtl, timewarp_shape / command twp; Time group). Whole moves the ITEMS (notes would leave their item: first try clamped them at the item edge), Item moves the notes. Tested by script, screenshot.
    27 Dec: Take Offset BUILT (TakeOffsetCtl, takeoffset_shape / command tof; replaces Take Offset (Seconds), old ofs command stays for saved stacks). Item = steps per source file, Whole = per track. Headers: [item]/[whole] left, bold name centred; slider handle 11 px. Tested by script, screenshot.
+   27 Dec: Note length BUILT (NoteLengthCtl, notelength_shape / command nln; Time group); tested by script (Flat, Rising Item/Whole, Falling, Legato with a chord, Curve), screenshot.
 8. Michaela entry: michaela_tools.txt + Michaela.md rows written 27 Dec.

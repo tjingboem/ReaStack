@@ -146,6 +146,19 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'notelength' then -- the length in % over the passage (the top is 200%)
+    local p = num(ct.preset, 1)
+    local lo, hi = num(ct.lo, 25) / 200, num(ct.hi, 100) / 200
+    local function m(v) return lo + (hi - lo) * v end
+    if p == 1 then local v = num(ct.pct, 50) / 200; return function() return v end end
+    if p == 2 then return function(x) return m(x) end end
+    if p == 3 then return function(x) return m(1 - x) end end
+    if p == 5 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return m(v[#v]) end
+      return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
+    return nil
+  end
   if ct.type == 'takeoffset' then -- the offset over the items (0 at the bottom, Range at the top)
     local p = num(ct.preset, 1)
     if p == 2 then return function(x) return x end end
@@ -816,6 +829,65 @@ function TakeOffsetCtl.draw(c)
     end
   end
   changed = changed or rv
+  if curve_row(ct, 5) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Note length (27 Dec 2026): Flat, Rising, Falling, Legato, Curve; per Item or Whole (command "nln",
+-- notelength_shape() in basic_commands.lua). MIDI notes; audio items as single events.
+NoteLengthCtl = {}
+local L_NAMES = { 'Flat', 'Rising', 'Falling', 'Legato', 'Curve' }
+
+function NoteLengthCtl.new_control()
+  return { type = 'notelength', label = 'Note length', iw = true, whole = false, preset = 1, pct = 50, lpct = 100, lo = 25, hi = 100,
+           curve = nil, curve_name = nil }
+end
+
+function NoteLengthCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(NoteLengthCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function NoteLengthCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  local p = num(ct.preset, 1)
+  local pct = (p == 4) and num(ct.lpct, 100) or num(ct.pct, 50)
+  return string.format('%s %d %d %s %s %s %s', c.cmd or 'nln', ct.whole and 1 or 0, p, string.format('%.2f', pct),
+    string.format('%.2f', num(ct.lo, 25)), string.format('%.2f', num(ct.hi, 100)), curve)
+end
+
+function NoteLengthCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 5 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or L_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Flat') then
+    for i = 1, #L_NAMES do
+      if i ~= 5 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local p = ct.preset
+  if p == 1 then
+    rv, ct.pct = reaper.ImGui_SliderDouble(ctx, 'Length', num(ct.pct, 50), 5, 200, '%.0f%%')
+    changed = changed or rv
+  elseif p == 4 then
+    rv, ct.lpct = reaper.ImGui_SliderDouble(ctx, 'Length', num(ct.lpct, 100), 5, 100, '%.0f%% of the gap')
+    changed = changed or rv
+    reaper.ImGui_TextDisabled(ctx, 'Each note up to the next note; the last stays')
+  else
+    rv, ct.lo = reaper.ImGui_SliderDouble(ctx, 'Shortest', num(ct.lo, 25), 5, 200, '%.0f%%')
+    changed = changed or rv
+    rv, ct.hi = reaper.ImGui_SliderDouble(ctx, 'Longest', num(ct.hi, 100), 5, 200, '%.0f%%')
+    changed = changed or rv
+  end
   if curve_row(ct, 5) then changed = true end
   return changed
 end

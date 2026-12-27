@@ -1656,3 +1656,85 @@ function takeoffset_shape(whole, preset, ofs, range, curve)
     end
   end
 end
+
+-- [ReaStack] Note length (27 Dec 2026): staccato to legato. MIDI: the length of each note; audio: the length of each item (an
+-- item is one event, as in Humanize). Presets: 1 Flat (Length % of what it is), 2 Rising (from Shortest % to Longest %),
+-- 3 Falling, 4 Legato (each note up to the next note start, times Length %; the last stays), 5 Curve (from ReaCat: low =
+-- Shortest, high = Longest). Item: the course runs over the notes of each MIDI item; Whole: over all selected items of a track
+-- (first event = start, last event = end). Audio items always follow it over their track's selection.
+-- Command: nln <whole 0|1> <preset> <length %> <shortest %> <longest %> <curve>
+local function nln_notes(take, fn_pct, legato, lpct)
+  local _, n = reaper.MIDI_CountEvts(take)
+  local notes = {}
+  for k = 0, n - 1 do
+    local _, _, _, sp, ep = reaper.MIDI_GetNote(take, k)
+    notes[#notes + 1] = { k = k, sp = sp, ep = ep }
+  end
+  local starts = {}
+  if legato then
+    for _, nt in ipairs(notes) do starts[#starts + 1] = nt.sp end
+    table.sort(starts)
+  end
+  for _, nt in ipairs(notes) do
+    local len = nt.ep - nt.sp
+    local nl
+    if legato then
+      local nxt
+      for _, s2 in ipairs(starts) do if s2 > nt.sp then nxt = s2; break end end
+      if nxt then nl = (nxt - nt.sp) * lpct end
+    else
+      local f = fn_pct(reaper.MIDI_GetProjTimeFromPPQPos(take, nt.sp))
+      if f then nl = len * f end
+    end
+    if nl then
+      reaper.MIDI_SetNote(take, nt.k, nil, nil, nil, nt.sp + math.max(10, math.floor(nl + 0.5)), nil, nil, nil, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function notelength_shape(whole, preset, pct, lo, hi, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  local lp = math.max(1, tonumber(pct) or 100) / 100
+  lo, hi = math.max(1, tonumber(lo) or 25) / 100, math.max(1, tonumber(hi) or 100) / 100
+  local fn
+  if preset == 2 then fn = function(x) return x end
+  elseif preset == 3 then fn = function(x) return 1 - x end
+  elseif preset == 5 then fn = vol_shape_fn(8, curve); if not fn then return end end
+  local function f_of(x) return lo + (hi - lo) * math.max(0, math.min(1, fn(x))) end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = math.huge, -math.huge
+    for i = 1, #its do local a, b = pan_event_range(its[i]); s, e = math.min(s, a), math.max(e, b) end
+    local span = e - s
+    local function whole_f(t) return f_of(span > 0 and (t - s) / span or 0) end
+    for i = 1, #its do
+      local item = its[i]
+      local mt = midi_take(item)
+      if mt then
+        if preset == 1 then nln_notes(mt, function() return lp end)
+        elseif preset == 4 then nln_notes(mt, nil, true, lp)
+        elseif whole then nln_notes(mt, whole_f)
+        else
+          local a, b = pan_event_range(item)
+          nln_notes(mt, function(t) return f_of(b > a and (t - a) / (b - a) or 0) end)
+        end
+      else
+        local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+        local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+        local nl
+        if preset == 1 then nl = l * lp
+        elseif preset == 4 then
+          local nxt = its[i + 1] and reaper.GetMediaItemInfo_Value(its[i + 1], 'D_POSITION')
+          if nxt and nxt > p then nl = (nxt - p) * lp end
+        else nl = l * whole_f(p) end
+        if nl then reaper.SetMediaItemInfo_Value(item, 'D_LENGTH', math.max(0.001, nl)) end
+      end
+    end
+  end
+end

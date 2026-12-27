@@ -44,7 +44,10 @@ https://forum.cockos.com/showthread.php?t=266975
   inside each MIDI item move, over the Whole selection the items move; first and last stay.
 - Take Offset (replaces Take Offset (Seconds)): Flat, Scan forward, Scan back, Random, ReaCat curve; steps from item
   to item, per Item (each source file) or over the Whole selection; adds to the offset that is there.
-- Stack headers: [item] / [whole] at the left, the name in bold in the middle; smaller slider handles.
+- Note length: staccato to legato (Flat %, Rising, Falling between Shortest and Longest, Legato up to the next note,
+  ReaCat curve), per Item or over the Whole selection; MIDI notes, audio item lengths.
+- Stack headers: [item] / [whole] at the left, the name in bold in the middle; smaller slider handles, green for Item
+  and red for Whole.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).
 - Manual: `doc/ReaStack.odt` (source `doc/ReaStack_Manual.md`, built with `tools/make_manual.py`).
 

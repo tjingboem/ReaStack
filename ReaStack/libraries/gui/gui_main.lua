@@ -448,7 +448,14 @@ function item_modifiers_frame()
         
         
         if hr then
+          -- [ReaStack] the slider handles in the colour of the header (his wish, 27 Dec 2026): green for Item, red for Whole,
+          -- a little lighter than the header so they stand out on the slider
+          if iw then
+            reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_SliderGrab(), whole and 0x8A3838FF or 0x3D7560FF)
+            reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_SliderGrabActive(), whole and 0xA54545FF or 0x4C9076FF)
+          end
           local r = draw_cmd(mod.map)
+          if iw then reaper.ImGui_PopStyleColor(ctx, 2) end
           exec = exec or r
         end
         if hb == false then 

@@ -97,6 +97,8 @@ function build_command(tb)
         table.insert(t, TimewarpCtl.build(c))
       elseif ctype == 'takeoffset' then
         table.insert(t, TakeOffsetCtl.build(c))
+      elseif ctype == 'notelength' then
+        table.insert(t, NoteLengthCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -137,6 +139,8 @@ function reset_command(cmd)
         TimewarpCtl.reset(c.control)
       elseif c.control.type == 'takeoffset' then
         TakeOffsetCtl.reset(c.control)
+      elseif c.control.type == 'notelength' then
+        NoteLengthCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -170,6 +174,8 @@ function draw_gui_from_command(c)
     rv = TimewarpCtl.draw(c)
   elseif ctype == 'takeoffset' then
     rv = TakeOffsetCtl.draw(c)
+  elseif ctype == 'notelength' then
+    rv = NoteLengthCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)

@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,7 +104,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
@@ -249,6 +249,22 @@ One item has one offset, so the scans and the curve go in steps from item to ite
 
 Split followed by Take Offset (Scan forward) turns one sound into a row of pieces that read on through a longer sample; Stutter followed by Random gives every repeat a different part.
 
+## Note length
+
+Note length goes from staccato to legato. On MIDI items it changes the length of each note (the start stays); on audio items the length of each item, since an item is one event.
+
+| Preset | What it does |
+|---|---|
+| Flat | Every note gets Length % of what it is (5 to 200%): 50% halves them, 150% makes them half as long again. |
+| Rising | From Shortest % to Longest %: short at the start, long at the end. |
+| Falling | From Longest % to Shortest %. |
+| Legato | Each note lasts up to the start of the next note, times Length % of the gap (90% leaves a small breath). Notes of a chord count as one start. The last note stays as it is. On audio: each item up to the next item. |
+| Curve | A curve from ReaCat between Shortest (low) and Longest (high). |
+
+- **Per Item** (I, dark green): the course runs over the notes of each MIDI item.
+- **Whole selection** (W, dark red): it runs once over all selected items of a track, from the first note to the last.
+- Audio items always follow it over their track's selection.
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -315,6 +331,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Fix Overlaps (A/M) | Shortens each item so it ends where the next one starts. |
 | Fix Overlaps (Extend) (A/M) | Lengthens each item up to the next one; the last up to the end of the selection. |
 | Humanize (A/M) | Random timing and level, following the seed, with presets and curves, per Item or over the Whole selection (chapter "Humanize"). |
+| Note length (A/M) | Staccato to legato: Flat, Rising, Falling, Legato, Curve, per Item or over the Whole selection (chapter "Note length"). |
 | Nudge (Beats), Nudge (Seconds) (A/M) | Moves the items later or earlier. |
 | Quantize (A/M) | Towards the grid by Strength, with presets and curves, per Item or over the Whole selection (chapter "Quantize"). |
 | Reverse (A/M) | Reverses the items. On MIDI items the notes and controllers are mirrored in time. |
