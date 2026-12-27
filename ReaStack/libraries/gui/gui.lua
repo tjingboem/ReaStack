@@ -65,13 +65,13 @@ function colored_frame(col)
   reaper.ImGui_DrawList_AddRect(draw_list, text_min_x, text_min_y, text_max_x, text_max_y, col)
 end
 
-function draw_offset_frame(col, label, offs)
+function draw_offset_frame(col, label, offs, rounding)
   local label = label and label or ''
   local text_w = reaper.ImGui_CalcTextSize(ctx, label)
   local draw_list = reaper.ImGui_GetWindowDrawList(ctx)
   local text_min_x, text_min_y = reaper.ImGui_GetItemRectMin(ctx)
   local text_max_x, text_max_y = reaper.ImGui_GetItemRectMax(ctx)
-  reaper.ImGui_DrawList_AddRect(draw_list, text_min_x, text_min_y, text_max_x - text_w - 4, text_max_y, col)
+  reaper.ImGui_DrawList_AddRect(draw_list, text_min_x, text_min_y, text_max_x - text_w - 4, text_max_y, col, rounding or 0) -- [ReaStack] rounding for sliders
 end
 
 function draw_offset_frame_checkbox(col)

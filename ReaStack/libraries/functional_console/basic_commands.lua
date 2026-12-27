@@ -1037,3 +1037,73 @@ function transpose_shape(whole, preset, st, range, rate, snap, curve, unit)
     end
   end
 end
+
+-- [ReaStack] Humanize (27 Dec 2026): small random changes of time and level, repeatable with the seed. The events that move
+-- are the notes of MIDI items and the audio items themselves. Presets: 1 Even (the full amount everywhere), 2 Rising (from
+-- nothing to the full amount), 3 Falling, 4 Curve (from ReaCat: the curve is the amount, 0 = nothing, 1 = full).
+-- Item: the shape runs over each MIDI item, so every item rises or falls on its own. Whole: over all selected items of a track.
+-- Audio items are single events: they always follow the shape over their track's selection.
+-- Command: hum <whole 0|1> <preset> <timing % of a beat> <level dB> <curve>. Timing is a share of one beat at the tempo where
+-- the event is (his wish, 27 Dec 2026: % against the BPM, so it follows tempo changes): 10% at 120 BPM = 50 ms.
+local HUM_VEL_PER_DB = 127 / 40 -- as Volume on MIDI: about 3.2 velocity per dB
+local function hum_beat(t) -- the length of one beat (seconds) at project time t
+  local bpm = reaper.TimeMap_GetDividedBpmAtTime(t)
+  if not bpm or bpm <= 0 then bpm = reaper.Master_GetTempo() end
+  return 60 / bpm
+end
+
+local function hum_moves(take, item, fn_amt, pct, db) -- the notes of one MIDI item; fn_amt(project time) -> 0..1
+  local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local ppq0 = reaper.MIDI_GetPPQPosFromProjTime(take, p)
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local rt, rl = math.random() * 2 - 1, math.random() * 2 - 1 -- always two draws per note: the same seed, the same notes
+    local _, _, _, sp, ep, _, _, vel = reaper.MIDI_GetNote(take, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    local a = math.max(0, math.min(1, fn_amt(t) or 0))
+    if a > 0 then
+      local nt = math.max(p, t + rt * a * pct / 100 * hum_beat(t))
+      local nsp = math.max(ppq0, math.floor(reaper.MIDI_GetPPQPosFromProjTime(take, nt) + 0.5))
+      local nep = nsp + (ep - sp)
+      local nv = math.max(1, math.min(127, math.floor(vel + rl * a * db * HUM_VEL_PER_DB + 0.5)))
+      reaper.MIDI_SetNote(take, k, nil, nil, nsp, nep, nil, nil, nv, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function humanize_shape(whole, preset, pct, db, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  pct, db = math.max(0, tonumber(pct) or 0), math.max(0, tonumber(db) or 0)
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn then return end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local function whole_amt(t) return fn((t - s) / span) end
+    for i = 1, #its do
+      local item = its[i]
+      local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+      local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+      local mt = midi_take(item)
+      if mt then
+        if whole then hum_moves(mt, item, whole_amt, pct, db)
+        else hum_moves(mt, item, function(t) return fn((t - p) / math.max(l, 1e-9)) end, pct, db) end
+      else
+        local rt, rl = math.random() * 2 - 1, math.random() * 2 - 1
+        local a = math.max(0, math.min(1, whole_amt(p) or 0))
+        if a > 0 then
+          reaper.SetMediaItemInfo_Value(item, 'D_POSITION', math.max(0, p + rt * a * pct / 100 * hum_beat(p)))
+          mul_vol(item, db_gain(rl * a * db))
+        end
+      end
+    end
+  end
+end

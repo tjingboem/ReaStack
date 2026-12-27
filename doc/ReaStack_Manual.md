@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume and Transpose can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume" and "Transpose").
+- **Per Item or over the Whole selection.** Volume, Transpose and Humanize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose" and "Humanize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -153,6 +153,26 @@ Transpose works like Volume: added per Item (I, dark green) or over the Whole se
 - Per Item, ramps and curves write a take pitch envelope on each audio item. On MIDI items they move the notes, by whole semitones, from where each note starts.
 - Flat and the Whole selection change the take pitch, also on MIDI items.
 
+## Humanize
+
+Humanize makes small random changes in time and level, as a player would. It follows the seed: the same seed gives the same result, and New gives another one. Like Volume and Transpose it can be added per Item (I, dark green) or over the Whole selection (W, dark red).
+
+- **Timing (% of a beat)**: how far an event may move, earlier or later, as a share of one beat at the tempo where the event is (0 to 50%). 10% is 50 ms at 120 BPM and 100 ms at 60 BPM, so the looseness follows the tempo and its changes. The slider also shows the milliseconds at the project tempo.
+- **Level (dB)**: how much it may get louder or softer (0 to 12 dB; on MIDI about 3 velocity steps per dB).
+
+What moves: on MIDI items the notes (they keep their length), on audio items the items themselves. A note at the very start of its item does not move earlier than the item start.
+
+| Preset | What it does |
+|---|---|
+| Even | The full amount everywhere. |
+| Rising | From nothing to the full amount: tight at the start, loose at the end. |
+| Falling | From loose to tight. |
+| Curve | A curve from ReaCat is the amount: low = tight, high = loose. |
+
+Per Item the preset runs over each MIDI item, so every item gets tighter or looser on its own. Over the Whole selection it runs once over all selected items of a track. Audio items are single events, so they always follow the preset over their track's selection.
+
+Humanize works with the stack: put it after Split or Stutter to loosen the pieces, and follow it with Fix Overlaps when moved items overlap.
+
 ## The modifiers
 
 A modifier says (A) when it works on audio items only and (A/M) when it works on audio and MIDI items. Hover over a modifier for a note on what it does on MIDI. Modifiers of your own (Builder) have no label.
@@ -186,6 +206,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 |---|---|
 | Fix Overlaps (A/M) | Shortens each item so it ends where the next one starts. |
 | Fix Overlaps (Extend) (A/M) | Lengthens each item up to the next one; the last up to the end of the selection. |
+| Humanize (A/M) | Random timing and level, following the seed, with presets and curves, per Item or over the Whole selection (chapter "Humanize"). |
 | Nudge (Beats), Nudge (Seconds) (A/M) | Moves the items later or earlier. |
 | Reverse (A/M) | Reverses the items. On MIDI items the notes and controllers are mirrored in time. |
 | Set Length (Beats), (Ratio), (Seconds) (A/M) | Sets the length of each item: in beats, as a part of its length, or in seconds. |

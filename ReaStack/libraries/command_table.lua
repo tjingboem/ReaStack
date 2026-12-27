@@ -83,6 +83,8 @@ function build_command(tb)
         table.insert(t, VolumeCtl.build(c))
       elseif ctype == 'transpose' then
         table.insert(t, TransposeCtl.build(c))
+      elseif ctype == 'humanize' then
+        table.insert(t, HumanizeCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -109,6 +111,8 @@ function reset_command(cmd)
         VolumeCtl.reset(c.control)
       elseif c.control.type == 'transpose' then
         TransposeCtl.reset(c.control)
+      elseif c.control.type == 'humanize' then
+        HumanizeCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -128,12 +132,14 @@ function draw_gui_from_command(c)
     rv = VolumeCtl.draw(c)
   elseif ctype == 'transpose' then
     rv = TransposeCtl.draw(c)
+  elseif ctype == 'humanize' then
+    rv = HumanizeCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
-    draw_offset_frame(border_color, ct.label)
+    draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)
   elseif ctype == 'slider_double' then
     rv, ct.val = reaper.ImGui_SliderDouble(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
-    draw_offset_frame(border_color, ct.label)
+    draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)
   elseif ctype == 'checkbox' then
     rv, ct.val = reaper.ImGui_Checkbox(ctx, ct.label, ct.val)
     draw_offset_frame(border_color, ct.label)
@@ -143,7 +149,7 @@ function draw_gui_from_command(c)
     
     --NUM INPUTS
     local r, num_inputs = reaper.ImGui_SliderInt(ctx, 'Steps', #ct.values, 1, 10)
-    draw_offset_frame(border_color, ct.label)
+    draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)
     if r then
       if num_inputs < #ct.values then
         for i = num_inputs + 1, #ct.values do

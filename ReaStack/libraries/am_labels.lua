@@ -9,6 +9,7 @@ local AUDIO_ONLY = {
 local PARTLY = { -- A/M, with a note on what happens on MIDI items
   ['Volume'] = 'Presets: Flat, Fade In, Fade Out, Swell, Ramp up, Ramp down, Click guard, or a curve from ReaCat.\nItem: each item on its own (smooth). Whole: over all selected items of a track (steps).\nRight-click the header to switch.\nMIDI: the velocities of the notes change (Flat: the item volume; Click guard: audio only).',
   ['Transpose'] = 'Presets: Flat, Ramp up, Ramp down, or a curve from ReaCat.\nItem: each item on its own (ramps and curves glide inside each audio item). Whole: over all selected items of a track (steps).\nRight-click the header to switch.\nMIDI: the take pitch (Flat, Whole); per Item ramps and curves move the notes.',
+  ['Humanize'] = 'Random time and level, the same again with the same seed. Presets: Even, Rising, Falling, or a curve from ReaCat (the curve is the amount).\nItem: the shape runs over each MIDI item. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes move and change velocity. Audio: the items move and change volume (always over the selection).',
   ['Reverse'] = 'On a MIDI item the notes and controllers are mirrored in time.',
   ['Beat Chopper'] = 'On MIDI items its Fade Out lowers the velocities.',
   ['Snare Roll Builder'] = 'On MIDI items its Pitch transposes; its small Fade works on audio only.',

@@ -30,6 +30,8 @@ https://forum.cockos.com/showthread.php?t=266975
 - Transpose the same way: presets Flat, Ramp up, Ramp down and ReaCat curves, per Item (a glide: take pitch envelope;
   MIDI notes move) or over the Whole selection (steps), Semitones only, Rate (pitch and speed); amounts in semitones or as a Ratio (a factor such as 3/2;
   ramps in equal steps of frequency).
+- Humanize: random timing (% of a beat, follows the tempo) and level (dB) following the seed, presets Even, Rising, Falling and ReaCat curves
+  (the curve is the amount), per Item or over the Whole selection; MIDI notes move, audio items move.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).
 - Manual: `doc/ReaStack.odt` (source `doc/ReaStack_Manual.md`, built with `tools/make_manual.py`).
 

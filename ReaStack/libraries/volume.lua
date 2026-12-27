@@ -4,6 +4,28 @@
 -- A modifier can be added per Item or over the Whole selection when one of its controls has iw = true; the mode is
 -- control.whole. Item headers are dark green, Whole headers dark red.
 
+-- [ReaStack] round sliders (his wish, 27 Dec 2026): every SliderDouble / SliderInt of ReaStack is drawn with round ends and a
+-- round grab; other frames (menus, inputs, buttons) stay square. SLIDER_ROUNDING is also used for the thin border around
+-- the sliders of the original modifiers (draw_offset_frame in gui/gui.lua).
+SLIDER_ROUNDING = 10
+do
+  local function rounded(fn)
+    if type(fn) ~= 'function' then return fn end
+    return function(c, ...)
+      reaper.ImGui_PushStyleVar(c, reaper.ImGui_StyleVar_FrameRounding(), SLIDER_ROUNDING)
+      reaper.ImGui_PushStyleVar(c, reaper.ImGui_StyleVar_GrabRounding(), SLIDER_ROUNDING)
+      local r = table.pack(fn(c, ...))
+      reaper.ImGui_PopStyleVar(c, 2)
+      return table.unpack(r, 1, r.n)
+    end
+  end
+  if not REASTACK_ROUND_SLIDERS then
+    REASTACK_ROUND_SLIDERS = true
+    reaper.ImGui_SliderDouble = rounded(reaper.ImGui_SliderDouble)
+    reaper.ImGui_SliderInt = rounded(reaper.ImGui_SliderInt)
+  end
+end
+
 VolumeCtl = {}
 
 local NAMES = { 'Flat', 'Fade In', 'Fade Out', 'Swell', 'Ramp up', 'Ramp down', 'Click guard', 'Curve' }
@@ -124,6 +146,17 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'humanize' then
+    local p = num(ct.preset, 1)
+    if p == 1 then return function() return 1 end end
+    if p == 2 then return function(x) return x end end
+    if p == 3 then return function(x) return 1 - x end end
+    if p == 4 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return v[#v] end
+      return v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i) end end end
+    return nil
+  end
   if ct.type == 'transpose' then
     local p = num(ct.preset, 1)
     if p == 2 then return function(x) return x end end
@@ -157,7 +190,7 @@ end
 local function draw_preview(ct)
   local fn = preview_fn(ct)
   if not fn then return false end
-  local w = math.min(reaper.ImGui_GetContentRegionAvail(ctx), 240)
+  local w = reaper.ImGui_CalcItemWidth(ctx) -- as wide as the sliders
   local h = 34
   local x0, y0 = reaper.ImGui_GetCursorScreenPos(ctx)
   local dl = reaper.ImGui_GetWindowDrawList(ctx)
@@ -370,6 +403,55 @@ function TransposeCtl.draw(c)
     rv, ct.rate = reaper.ImGui_Checkbox(ctx, 'Rate (pitch and speed)', ct.rate == true)
     changed = changed or rv
   end
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Humanize (27 Dec 2026): random time (% of a beat) and level, repeatable with the seed; presets Even, Rising, Falling, Curve
+-- (the curve is the amount); per Item or Whole (command "hum", humanize_shape() in basic_commands.lua)
+HumanizeCtl = {}
+local H_NAMES = { 'Even', 'Rising', 'Falling', 'Curve' }
+
+function HumanizeCtl.new_control()
+  return { type = 'humanize', label = 'Humanize', iw = true, whole = false, preset = 1, pct = 5, db = 2, curve = nil, curve_name = nil }
+end
+
+function HumanizeCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(HumanizeCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function HumanizeCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %s %s', c.cmd or 'hum', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.3f', num(ct.pct, 5)), string.format('%.3f', num(ct.db, 2)), curve)
+end
+
+function HumanizeCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or H_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #H_NAMES do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  -- the milliseconds at the project tempo inside the slider
+  local bpm = reaper.Master_GetTempo()
+  local fmt = string.format('%%.1f%%%% (%.0f ms at %.0f BPM)', num(ct.pct, 5) / 100 * 60000 / bpm, bpm)
+  rv, ct.pct = reaper.ImGui_SliderDouble(ctx, 'Timing (% of a beat)', num(ct.pct, 5), 0, 50, fmt)
+  changed = changed or rv
+  rv, ct.db = reaper.ImGui_SliderDouble(ctx, 'Level (dB)', num(ct.db, 2), 0, 12, '%.1f')
+  changed = changed or rv
   if curve_row(ct, 4) then changed = true end
   return changed
 end
