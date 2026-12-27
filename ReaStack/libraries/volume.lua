@@ -519,3 +519,49 @@ function PanCtl.draw(c)
   if curve_row(ct, 6) then changed = true end
   return changed
 end
+
+-- [ReaStack] Normalize (27 Dec 2026): Peak or RMS to a target; per Item or Whole (all items of a track as one, the levels
+-- between them stay). Command "nrm", normalize_shape() in basic_commands.lua. No curve.
+NormalizeCtl = {}
+local N_NAMES = { 'Peak', 'RMS' }
+
+function NormalizeCtl.new_control()
+  return { type = 'normalize', label = 'Normalize', iw = true, whole = false, preset = 1, db = 0, rdb = -18 }
+end
+
+function NormalizeCtl.reset(ct)
+  local whole = ct.whole
+  for k, v in pairs(NormalizeCtl.new_control()) do ct[k] = v end
+  ct.whole = whole
+end
+
+function NormalizeCtl.build(c)
+  local ct = c.control
+  local rms = num(ct.preset, 1) == 2
+  return string.format('%s %d %d %s', c.cmd or 'nrm', ct.whole and 1 or 0, rms and 2 or 1,
+    string.format('%.3f', rms and num(ct.rdb, -18) or num(ct.db, 0)))
+end
+
+function NormalizeCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', N_NAMES[ct.preset] or 'Peak') then
+    for i = 1, #N_NAMES do
+      if reaper.ImGui_Selectable(ctx, N_NAMES[i], i == ct.preset) then
+        if ct.preset ~= i then ct.preset = i; changed = true end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if ct.preset == 2 then
+    rv, ct.rdb = reaper.ImGui_SliderDouble(ctx, 'Target RMS (dB)', num(ct.rdb, -18), -40, 0, '%.1f')
+  else
+    rv, ct.db = reaper.ImGui_SliderDouble(ctx, 'Target peak (dB)', num(ct.db, 0), -24, 0, '%.1f')
+  end
+  changed = changed or rv
+  reaper.ImGui_TextDisabled(ctx, ct.whole and 'All items of a track as one: the levels between them stay'
+                                          or 'Each item on its own')
+  return changed
+end

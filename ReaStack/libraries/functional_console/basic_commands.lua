@@ -1267,3 +1267,114 @@ function pan_shape(whole, preset, pan, width, curve)
     end
   end
 end
+
+-- [ReaStack] Normalize (27 Dec 2026): presets 1 Peak, 2 RMS, to a target in dB. Item: each item on its own. Whole: all
+-- selected items of a track as one long item, one gain for all, so the levels between them stay (each track its own).
+-- Audio: the take volume is set (as REAPER's Normalize does), from the source as it is heard in the item; the item volume
+-- (Volume, fades) stays on top. MIDI: the velocities are scaled so the loudest note reaches the target (0 dB = 127, about
+-- 3.2 velocity per dB lower), in both presets.
+-- Command: nrm <whole 0|1> <preset> <target dB>
+local nrm_cache = {} -- measured levels by source, offset, length, rate (the stack is run again at every change)
+
+local function nrm_measure(item) -- peak (amplitude) and sum of squares + frames, of the take at take volume 1
+  local take = reaper.GetActiveTake(item)
+  if not take or reaper.TakeIsMIDI(take) then return nil end
+  local src = reaper.GetMediaItemTake_Source(take)
+  if not src then return nil end
+  local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+  local key = table.concat({ reaper.GetMediaSourceFileName(src, ''), reaper.GetMediaItemTakeInfo_Value(take, 'D_STARTOFFS'), l,
+    reaper.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE'), reaper.GetMediaItemTakeInfo_Value(take, 'I_CHANMODE') }, '|')
+  local c = nrm_cache[key]
+  if c then return c end
+  local vol = reaper.GetMediaItemTakeInfo_Value(take, 'D_VOL')
+  reaper.SetMediaItemTakeInfo_Value(take, 'D_VOL', 1)
+  local acc = reaper.CreateTakeAudioAccessor(take)
+  local sr = 44100
+  local nch = math.max(1, math.min(2, reaper.GetMediaSourceNumChannels(src)))
+  local t0, t1 = reaper.GetAudioAccessorStartTime(acc), reaper.GetAudioAccessorEndTime(acc)
+  local block = 8192
+  local buf = reaper.new_array(block * nch)
+  local peak, sum, frames = 0, 0, 0
+  local t = t0
+  while t < t1 do
+    local n = math.min(block, math.floor((t1 - t) * sr + 0.5))
+    if n <= 0 then break end
+    buf.clear()
+    reaper.GetAudioAccessorSamples(acc, sr, nch, t, n, buf)
+    local v = buf.table(1, n * nch)
+    for i = 1, n * nch do
+      local x = v[i]
+      if x < 0 then x = -x end
+      if x > peak then peak = x end
+      sum = sum + x * x
+    end
+    frames = frames + n * nch
+    t = t + n / sr
+  end
+  reaper.DestroyAudioAccessor(acc)
+  reaper.SetMediaItemTakeInfo_Value(take, 'D_VOL', vol)
+  c = { peak = peak, sum = sum, frames = frames }
+  nrm_cache[key] = c
+  return c
+end
+
+local function nrm_level(list, rms) -- the level of one or more measurements (amplitude)
+  local peak, sum, frames = 0, 0, 0
+  for _, m in ipairs(list) do peak = math.max(peak, m.peak); sum = sum + m.sum; frames = frames + m.frames end
+  if rms then return (frames > 0) and math.sqrt(sum / frames) or 0 end
+  return peak
+end
+
+local function nrm_midi_max(take)
+  local _, n = reaper.MIDI_CountEvts(take)
+  local mx = 0
+  for k = 0, n - 1 do local _, _, _, _, _, _, _, vel = reaper.MIDI_GetNote(take, k); mx = math.max(mx, vel) end
+  return mx
+end
+
+local function nrm_midi_scale(take, f)
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local _, _, _, _, _, _, _, vel = reaper.MIDI_GetNote(take, k)
+    reaper.MIDI_SetNote(take, k, nil, nil, nil, nil, nil, nil, math.max(1, math.min(127, math.floor(vel * f + 0.5))), true)
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function normalize_shape(whole, preset, db)
+  whole = (tonumber(whole) or 0) == 1
+  local rms = math.floor(tonumber(preset) or 1) == 2
+  db = math.min(0, tonumber(db) or 0)
+  local target = 10 ^ (db / 20)
+  local vtarget = math.max(1, math.min(127, 127 + db * 127 / 40))
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    local audio, midi = {}, {}
+    for i = 1, #its do
+      local mt = midi_take(its[i])
+      if mt then midi[#midi + 1] = mt
+      else local m = nrm_measure(its[i]); if m then audio[#audio + 1] = { its[i], m } end end
+    end
+    if whole then
+      local list = {}
+      for _, a in ipairs(audio) do list[#list + 1] = a[2] end
+      local lv = nrm_level(list, rms)
+      if lv > 0 then for _, a in ipairs(audio) do reaper.SetMediaItemTakeInfo_Value(reaper.GetActiveTake(a[1]), 'D_VOL', target / lv) end end
+      local mx = 0
+      for _, mt in ipairs(midi) do mx = math.max(mx, nrm_midi_max(mt)) end
+      if mx > 0 then for _, mt in ipairs(midi) do nrm_midi_scale(mt, vtarget / mx) end end
+    else
+      for _, a in ipairs(audio) do
+        local lv = nrm_level({ a[2] }, rms)
+        if lv > 0 then reaper.SetMediaItemTakeInfo_Value(reaper.GetActiveTake(a[1]), 'D_VOL', target / lv) end
+      end
+      for _, mt in ipairs(midi) do
+        local mx = nrm_midi_max(mt)
+        if mx > 0 then nrm_midi_scale(mt, vtarget / mx) end
+      end
+    end
+  end
+end

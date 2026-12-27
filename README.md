@@ -34,6 +34,8 @@ https://forum.cockos.com/showthread.php?t=266975
   (the curve is the amount), per Item or over the Whole selection; MIDI notes move, audio items move.
 - Pan: presets Flat, Left to right, Right to left, Alternate, Random (seed) and ReaCat curves, Width, per Item (take pan
   envelope) or over the Whole selection (take pan per item); CC10 before each note on MIDI items; two Pans add up.
+- Normalize: Peak or RMS to a target, per Item or over the Whole selection (all items of a track as one, the levels
+  between them stay); take volume on audio, velocities on MIDI.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).
 - Manual: `doc/ReaStack.odt` (source `doc/ReaStack_Manual.md`, built with `tools/make_manual.py`).
 
