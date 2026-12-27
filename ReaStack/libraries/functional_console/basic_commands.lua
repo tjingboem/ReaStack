@@ -1518,3 +1518,78 @@ function swing_shape(whole, preset, grid, swing, curve)
     end
   end
 end
+
+-- [ReaStack] Time warp (27 Dec 2026): the events are moved as if the tempo changed over the passage; the first and the last
+-- event stay where they are, everything in between gets closer together where the speed is high and further apart where it
+-- is low. Presets: 1 Accelerando (from slow to fast), 2 Ritardando (from fast to slow), 3 Curve (from ReaCat: the speed, high
+-- = fast). Strength 0..100%: at 100% the fastest part is 4 times as fast as the slowest (speed 0.5x to 2x).
+-- Item: the notes of each MIDI item (they keep their length; the first and last note stay). Whole: the items themselves, MIDI
+-- and audio, over all selected items of a track (the first and last item stay): notes cannot leave their item, so over the
+-- Whole selection the items move. Audio items in Item mode follow it over their track's selection, as in Humanize.
+-- Command: twp <whole 0|1> <preset> <strength %> <curve>
+local function twp_map(fn_v, st) -- returns g: 0..1 -> 0..1, the time warp (cumulative 1 / speed, normalized)
+  local N = 256
+  local cum = { [0] = 0 }
+  for i = 1, N do
+    local x = (i - 0.5) / N
+    local v = math.max(0, math.min(1, fn_v(x) or 0.5))
+    cum[i] = cum[i - 1] + 1 / (2 ^ ((2 * v - 1) * st))
+  end
+  local total = cum[N]
+  return function(x)
+    x = math.max(0, math.min(1, x)) * N
+    local i = math.floor(x)
+    if i >= N then return 1 end
+    return (cum[i] + (cum[i + 1] - cum[i]) * (x - i)) / total
+  end
+end
+
+local function twp_notes(take, item, a, b, g)
+  local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local ppq0 = reaper.MIDI_GetPPQPosFromProjTime(take, p)
+  local span = b - a
+  if span <= 0 then return end
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local _, _, _, sp, ep = reaper.MIDI_GetNote(take, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    if t >= a - 1e-9 and t <= b + 1e-9 then
+      local nt = a + span * g((t - a) / span)
+      local nsp = math.max(ppq0, math.floor(reaper.MIDI_GetPPQPosFromProjTime(take, nt) + 0.5))
+      reaper.MIDI_SetNote(take, k, nil, nil, nsp, nsp + (ep - sp), nil, nil, nil, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function timewarp_shape(whole, preset, strength, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  local st = math.max(0, math.min(100, tonumber(strength) or 0)) / 100
+  local fv = (preset == 1) and function(x) return x end or (preset == 2) and function(x) return 1 - x end
+          or (preset == 3) and vol_shape_fn(8, curve) or nil
+  if not fv or st <= 0 then return end
+  local g = twp_map(fv, st)
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    local s, e = math.huge, -math.huge
+    for i = 1, #its do local p = reaper.GetMediaItemInfo_Value(its[i], 'D_POSITION'); s, e = math.min(s, p), math.max(e, p) end
+    local span = e - s
+    local moves = {}
+    for i = 1, #its do
+      local item = its[i]
+      local mt = midi_take(item)
+      if mt and not whole then
+        local a, b = pan_event_range(item)
+        twp_notes(mt, item, a, b, g)
+      elseif span > 0 then
+        local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+        moves[#moves + 1] = { item, s + span * g((p - s) / span) }
+      end
+    end
+    for _, m in ipairs(moves) do reaper.SetMediaItemInfo_Value(m[1], 'D_POSITION', m[2]) end
+  end
+end

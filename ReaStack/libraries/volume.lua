@@ -146,6 +146,17 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'timewarp' then -- the speed over the passage (high = fast), around the middle by Strength
+    local p, st = num(ct.preset, 1), math.max(0, math.min(100, num(ct.strength, 100))) / 100
+    local function w(v) return 0.5 + (v - 0.5) * st end
+    if p == 1 then return function(x) return w(x) end end
+    if p == 2 then return function(x) return w(1 - x) end end
+    if p == 3 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return w(v[#v]) end
+      return w(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
+    return nil
+  end
   if ct.type == 'swing' then -- the swing over the passage (0 = straight, top = the full swing)
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
@@ -697,5 +708,52 @@ function SwingCtl.draw(c)
   rv, ct.swing = reaper.ImGui_SliderDouble(ctx, 'Swing', v, 50, 80, '%.1f%%' .. hint)
   changed = changed or rv
   if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Time warp (27 Dec 2026): Accelerando, Ritardando, or a ReaCat curve as the speed; Strength; per Item (the notes
+-- of each MIDI item) or Whole (the items). Command "twp", timewarp_shape() in basic_commands.lua.
+TimewarpCtl = {}
+local W_NAMES = { 'Accelerando', 'Ritardando', 'Curve' }
+
+function TimewarpCtl.new_control()
+  return { type = 'timewarp', label = 'Time warp', iw = true, whole = false, preset = 1, strength = 50, curve = nil, curve_name = nil }
+end
+
+function TimewarpCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(TimewarpCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function TimewarpCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %s', c.cmd or 'twp', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.3f', num(ct.strength, 50)), curve)
+end
+
+function TimewarpCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 3 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or W_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Accelerando') then
+    for i = 1, #W_NAMES do
+      if i ~= 3 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local st = num(ct.strength, 50)
+  local ratio = 4 ^ (st / 100)
+  rv, ct.strength = reaper.ImGui_SliderDouble(ctx, 'Strength', st, 0, 100, string.format('%%.0f%%%% (fastest %.1fx the slowest)', ratio))
+  changed = changed or rv
+  reaper.ImGui_TextDisabled(ctx, ct.whole and 'The items move; the first and last stay' or 'The notes inside each MIDI item move; the first and last stay')
+  if curve_row(ct, 3) then changed = true end
   return changed
 end

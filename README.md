@@ -40,6 +40,8 @@ https://forum.cockos.com/showthread.php?t=266975
   ReaCat curves, per Item or over the Whole selection; the same events as Humanize.
 - Swing: the off-beats later (grid 1/4 to 1/32, 50% straight to 80%), presets Even, Rising, Falling and ReaCat curves,
   per Item or over the Whole selection; the same events as Humanize.
+- Time warp: as if the tempo changed (Accelerando, Ritardando, ReaCat curve as the speed), Strength; per Item the notes
+  inside each MIDI item move, over the Whole selection the items move; first and last stay.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).
 - Manual: `doc/ReaStack.odt` (source `doc/ReaStack_Manual.md`, built with `tools/make_manual.py`).
 

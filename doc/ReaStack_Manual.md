@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,7 +104,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green; a Volume over the Whole selection is dark red and says [whole]. Right-click the header to switch between Per Item and Whole selection.
 
@@ -211,6 +211,24 @@ Events on the beat stay where they are; events in between move along in proporti
 
 Per Item the preset runs over each MIDI item; over the Whole selection once over all selected items of a track. Audio items always follow the preset over their track's selection. Quantize at 100% after Swing makes it straight again.
 
+## Time warp
+
+Time warp moves events as if the tempo changed over the passage. The first and the last event stay where they are; in between, events come closer together where the speed is high and further apart where it is low.
+
+| Preset | What it does |
+|---|---|
+| Accelerando | From slow to fast: the gaps get shorter towards the end. |
+| Ritardando | From fast to slow: the gaps get longer towards the end. |
+| Curve | A curve from ReaCat is the speed: high = fast (close together), low = slow (far apart). |
+
+- **Strength** (0 to 100%): how much the speed changes. At 100% the fastest part is 4 times as fast as the slowest; the slider shows the ratio.
+- **Per Item** (I, dark green): the notes inside each MIDI item move; they keep their length, and the first and last note of each item stay.
+- **Whole selection** (W, dark red): the items themselves move, MIDI and audio, over all selected items of a track; the first and last item stay. Notes cannot leave their item, so over the Whole selection the items move as blocks.
+- Audio items have nothing inside to move: per Item they follow the warp over their track's selection.
+- With Ritardando items can come to overlap; Fix Overlaps afterwards shortens them.
+
+Tension does something related (it pushes the items towards the start or the end); Time warp adds the curve, the notes inside MIDI items, and Item / Whole.
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -283,6 +301,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Set Length (Beats), (Ratio), (Seconds) (A/M) | Sets the length of each item: in beats, as a part of its length, or in seconds. |
 | Shuffle Items (A/M) | Puts the items in a random order; Fix Overlaps on by default. |
 | Swing (A/M) | The off-beats later (50% straight, 66.7% triplet feel), with presets and curves, per Item or over the Whole selection (chapter "Swing"). |
+| Time warp (A/M) | As if the tempo changed: Accelerando, Ritardando or a curve, per Item (notes) or over the Whole selection (items) (chapter "Time warp"). |
 | Take Offset (Seconds) (A/M) | Moves the start inside the source. |
 | Tension (A/M) | Pushes the items towards the start or the end of the selection (-9.9 to 9.9). Fix Overlaps and Extend Gaps tidy up afterwards. |
 
