@@ -380,6 +380,8 @@ function item_modifiers_frame()
         -- [ReaStack] the header text is drawn by hand (his wish, 27 Dec 2026): [item] or [whole] at the left after the arrow,
         -- the name with (A), (M) or (A/M) in the middle
         local hr, hb = reaper.ImGui_CollapsingHeader(ctx, '##hdr', true)
+        local card_x1, card_y1 = reaper.ImGui_GetItemRectMin(ctx) -- [ReaStack] for the border around an Item / Whole card
+        local card_x2 = select(1, reaper.ImGui_GetItemRectMax(ctx))
         do
           local x1, y1 = reaper.ImGui_GetItemRectMin(ctx)
           local x2, y2 = reaper.ImGui_GetItemRectMax(ctx)
@@ -458,6 +460,12 @@ function item_modifiers_frame()
           if iw then reaper.ImGui_PopStyleColor(ctx, 2) end
           exec = exec or r
         end
+        if iw then -- [ReaStack] a thin border around the card in its colour (his wish, 27 Dec 2026)
+          local _, y2 = reaper.ImGui_GetCursorScreenPos(ctx) -- the start of the next line: below everything of this card
+          local dl = reaper.ImGui_GetWindowDrawList(ctx)
+          reaper.ImGui_DrawList_AddRect(dl, card_x1 - 1, card_y1 - 1, card_x2 + 1, y2 - 1, whole and 0x8A3838FF or 0x3D7560FF, 3)
+        end
+        if i < #modifier_stack then reaper.ImGui_Dummy(ctx, 1, 6) end -- [ReaStack] a little space between the cards
         if hb == false then 
           table.insert(pending_removal, i) 
           exec = true
