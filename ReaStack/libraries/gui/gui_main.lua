@@ -112,6 +112,7 @@ function draw_mods(mods, filter)
         reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_ButtonHovered(), 0x3D7560FF)
         if reaper.ImGui_Button(ctx, 'I##iwI', bw, 0) then r = true end
         if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Add per Item: each item on its own') end
+        mod_context(mod) -- [ReaStack] right-click on I gives the same menu as on W (Favourite)
         reaper.ImGui_PopStyleColor(ctx, 2)
         reaper.ImGui_SameLine(ctx, 0, 3)
         reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Button(), 0x6B2A2AFF)
