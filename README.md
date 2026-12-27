@@ -46,6 +46,8 @@ https://forum.cockos.com/showthread.php?t=266975
   to item, per Item (each source file) or over the Whole selection; adds to the offset that is there.
 - Note length: staccato to legato (Flat %, Rising, Falling between Shortest and Longest, Legato up to the next note,
   ReaCat curve), per Item or over the Whole selection; MIDI notes, audio item lengths.
+- Invert: mirrors the pitches around the middle, a note or the first note, per Item or over the Whole selection; MIDI
+  notes, audio take pitch.
 - Stack headers: [item] / [whole] at the left, the name in bold in the middle; smaller slider handles, green for Item
   and red for Whole.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).

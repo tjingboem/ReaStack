@@ -891,3 +891,51 @@ function NoteLengthCtl.draw(c)
   if curve_row(ct, 5) then changed = true end
   return changed
 end
+
+-- [ReaStack] Invert (27 Dec 2026): the pitches mirrored around the middle, a note, or the first note; per Item or Whole
+-- (command "inv", invert_shape() in basic_commands.lua). No curve.
+InvertCtl = {}
+local I_NAMES = { 'Middle', 'Around a note', 'First note' }
+local NOTE_NAMES = { 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B' }
+local function note_name(n) return NOTE_NAMES[n % 12 + 1] .. tostring(math.floor(n / 12) - 1) end
+
+function InvertCtl.new_control()
+  return { type = 'invert', label = 'Invert', iw = true, whole = false, preset = 1, note = 60 }
+end
+
+function InvertCtl.reset(ct)
+  local whole = ct.whole
+  for k, v in pairs(InvertCtl.new_control()) do ct[k] = v end
+  ct.whole = whole
+end
+
+function InvertCtl.build(c)
+  local ct = c.control
+  return string.format('%s %d %d %d', c.cmd or 'inv', ct.whole and 1 or 0, num(ct.preset, 1), num(ct.note, 60))
+end
+
+function InvertCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', I_NAMES[ct.preset] or 'Middle') then
+    for i = 1, #I_NAMES do
+      if reaper.ImGui_Selectable(ctx, I_NAMES[i], i == ct.preset) then
+        if ct.preset ~= i then ct.preset = i; changed = true end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if ct.preset == 2 then
+    local n = math.floor(num(ct.note, 60))
+    rv, n = reaper.ImGui_SliderInt(ctx, 'Note', n, 24, 96, note_name(n) .. ' (' .. n .. ')')
+    if rv then ct.note = n; changed = true end
+  end
+  local where = ct.whole and 'per track' or 'per MIDI item'
+  local hint = (ct.preset == 1) and ('Middle of the notes, ' .. where .. ': the range stays')
+            or (ct.preset == 3) and ('First note, ' .. where .. ': it stays')
+            or 'Audio: around the original pitch'
+  reaper.ImGui_TextDisabled(ctx, hint)
+  return changed
+end

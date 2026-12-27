@@ -72,6 +72,7 @@ local grammar_table = {
   ["twp"] = {func = timewarp_shape, args = {"num", "num", "num", "str"}}, -- [ReaStack] Time warp, Item / Whole
   ["tof"] = {func = takeoffset_shape, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Take Offset, Item / Whole
   ["nln"] = {func = notelength_shape, args = {"num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Note length, Item / Whole
+  ["inv"] = {func = invert_shape, args = {"num", "num", "num"}}, -- [ReaStack] Invert, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},

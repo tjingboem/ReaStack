@@ -1738,3 +1738,83 @@ function notelength_shape(whole, preset, pct, lo, hi, curve)
     end
   end
 end
+
+-- [ReaStack] Invert (27 Dec 2026): mirrors the pitches, high becomes low. Presets (the axis): 1 Middle (the middle between the
+-- lowest and highest note: the range stays the same), 2 Around a note (the Note), 3 First note (the first note stays).
+-- MIDI: the notes. Item: the axis is found in each MIDI item; Whole: in all selected items of a track.
+-- Audio: the take pitch of the items is mirrored (items are single events, so always over the track's selection); Around a
+-- note mirrors around the original pitch (0).
+-- Command: inv <whole 0|1> <preset> <note>
+local function inv_notes(take)
+  local _, n = reaper.MIDI_CountEvts(take)
+  local list = {}
+  for k = 0, n - 1 do local _, _, _, sp, _, _, pitch = reaper.MIDI_GetNote(take, k); list[#list + 1] = { k = k, sp = sp, p = pitch } end
+  return list
+end
+
+local function inv_axis(pitches, firstp, preset, note) -- pitches: list of numbers; firstp: the first one in time
+  if #pitches == 0 then return nil end
+  if preset == 2 then return note end
+  if preset == 3 then return firstp end
+  local lo, hi = math.huge, -math.huge
+  for _, p in ipairs(pitches) do lo, hi = math.min(lo, p), math.max(hi, p) end
+  return (lo + hi) / 2
+end
+
+local function inv_apply(take, list, axis)
+  for _, nt in ipairs(list) do
+    local np = math.max(0, math.min(127, math.floor(2 * axis - nt.p + 0.5)))
+    reaper.MIDI_SetNote(take, nt.k, nil, nil, nil, nil, nil, np, nil, true)
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function invert_shape(whole, preset, note)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  note = math.floor(tonumber(note) or 60)
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local midi, audio = {}, {}
+    for i = 1, #its do
+      local mt = midi_take(its[i])
+      if mt then midi[#midi + 1] = { take = mt, list = inv_notes(mt) }
+      elseif reaper.GetActiveTake(its[i]) then audio[#audio + 1] = reaper.GetActiveTake(its[i]) end
+    end
+    local function first_of(list) -- the pitch of the earliest note (the lowest one when several start together)
+      local best
+      for _, nt in ipairs(list) do if not best or nt.sp < best.sp or (nt.sp == best.sp and nt.p < best.p) then best = nt end end
+      return best and best.p
+    end
+    if whole then
+      local all, firstp, firstt = {}, nil, math.huge
+      for _, m in ipairs(midi) do
+        for _, nt in ipairs(m.list) do all[#all + 1] = nt.p end
+        local fp = first_of(m.list)
+        if fp then
+          local t = reaper.MIDI_GetProjTimeFromPPQPos(m.take, (function() local b; for _, nt in ipairs(m.list) do if not b or nt.sp < b then b = nt.sp end end; return b end)())
+          if t < firstt then firstt, firstp = t, fp end
+        end
+      end
+      local axis = inv_axis(all, firstp, preset, note)
+      if axis then for _, m in ipairs(midi) do inv_apply(m.take, m.list, axis) end end
+    else
+      for _, m in ipairs(midi) do
+        local ps = {}
+        for _, nt in ipairs(m.list) do ps[#ps + 1] = nt.p end
+        local axis = inv_axis(ps, first_of(m.list), preset, note)
+        if axis then inv_apply(m.take, m.list, axis) end
+      end
+    end
+    if #audio > 0 then -- the take pitch, mirrored (Around a note: around 0)
+      local ps = {}
+      for _, tk in ipairs(audio) do ps[#ps + 1] = reaper.GetMediaItemTakeInfo_Value(tk, 'D_PITCH') end
+      local axis = (preset == 2) and 0 or inv_axis(ps, ps[1], preset, 0)
+      for i, tk in ipairs(audio) do reaper.SetMediaItemTakeInfo_Value(tk, 'D_PITCH', 2 * axis - ps[i]) end
+    end
+  end
+end
