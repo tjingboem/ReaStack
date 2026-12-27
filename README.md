@@ -50,6 +50,8 @@ https://forum.cockos.com/showthread.php?t=266975
   notes, audio take pitch.
 - Random pitch: a random pitch per note or item within a Range (up and down, up or down only), chords together,
   audio in semitones or cents; presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
+- Thin out: deletes notes or items by Chance (Keep first, Chords together); presets Even, Rising, Falling and ReaCat
+  curves; per Item or over the Whole selection.
 - Octave scatter: notes or items jump whole octaves at random (Chance, up to 3 octaves, direction), chords together;
   presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection

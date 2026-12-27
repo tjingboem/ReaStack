@@ -146,7 +146,7 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
-  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1187,6 +1187,59 @@ function OctScatterCtl.draw(c)
   rv, ct.chords = reaper.ImGui_Checkbox(ctx, 'Chords together', ct.chords ~= false)
   changed = changed or rv
   reaper.ImGui_TextDisabled(ctx, 'Whole octaves: the note names stay')
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Thin out (27 Dec 2026): Even, Rising, Falling, Curve (the Chance over the passage); Chance, Keep first,
+-- Chords together; per Item or Whole. Command "thn", thin_out() in basic_commands.lua.
+ThinOutCtl = {}
+
+function ThinOutCtl.new_control()
+  return { type = 'thinout', label = 'Thin out', iw = true, whole = false, preset = 1, chance = 30, keep = true, chords = true, curve = nil, curve_name = nil }
+end
+
+function ThinOutCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(ThinOutCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function ThinOutCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %d %d %d %s', c.cmd or 'thn', ct.whole and 1 or 0, num(ct.preset, 1), math.floor(num(ct.chance, 30)),
+    (ct.keep == false) and 0 or 1, (ct.chords == false) and 0 or 1, curve)
+end
+
+function ThinOutCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Even', 'Rising', 'Falling', 'Curve' }
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #names do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local ch = math.floor(num(ct.chance, 30))
+  rv, ch = reaper.ImGui_SliderInt(ctx, 'Chance (%)', ch, 0, 100, '%d%%')
+  if rv then ct.chance = ch; changed = true end
+  rv, ct.keep = reaper.ImGui_Checkbox(ctx, 'Keep first', ct.keep ~= false)
+  changed = changed or rv
+  reaper.ImGui_SameLine(ctx, 0, 16)
+  rv, ct.chords = reaper.ImGui_Checkbox(ctx, 'Chords together', ct.chords ~= false)
+  changed = changed or rv
+  local hint = (ct.preset == 2) and 'Sparser towards the end' or (ct.preset == 3) and 'Sparse at the start, full at the end'
+            or 'Deletes notes or items; new seed: other holes'
+  reaper.ImGui_TextDisabled(ctx, hint)
   if curve_row(ct, 4) then changed = true end
   return changed
 end

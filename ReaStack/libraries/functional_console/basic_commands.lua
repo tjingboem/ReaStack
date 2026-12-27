@@ -2136,3 +2136,70 @@ function octave_scatter(whole, preset, chance, octs, dir, chords, curve)
     end
   end
 end
+
+-- [ReaStack] Thin out (27 Dec 2026): deletes notes (MIDI) or items (audio) by Chance, the same again with the same seed.
+-- Presets: 1 Even, 2 Rising (from none deleted to the full Chance: sparser towards the end), 3 Falling (sparse at the
+-- start, full at the end), 4 Curve (the curve times the Chance). Item: the course runs over each MIDI item. Whole: over all
+-- selected items of a track. Audio items always follow the course over their track's selection.
+-- Keep first: the first note (chord) of each MIDI item (Item) or of the track (Whole) and the first audio item stay.
+-- Chords: notes that start together go or stay together. One draw per event always: the same seed, the same holes.
+-- Command: thn <whole 0|1> <preset> <chance %> <keep first 0|1> <chords 0|1> <curve>
+function thin_out(whole, preset, chance, keep, chords, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  chance = math.max(0, math.min(100, tonumber(chance) or 30)) / 100
+  keep, chords = (tonumber(keep) or 1) == 1, (tonumber(chords) or 1) == 1
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or chance <= 0 then return end
+  local function amt(x) return math.max(0, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local audio, first_midi_done = {}, false
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then
+        local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local l = math.max(reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), 1e-9)
+        local _, n = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, n - 1 do
+          local _, _, _, sp, _, _, pitch = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, sp = sp, p = pitch }
+        end
+        table.sort(notes, function(a, b) if a.sp ~= b.sp then return a.sp < b.sp end return a.p < b.p end)
+        local first_sp = notes[1] and notes[1].sp
+        local protect = keep and (not whole or not first_midi_done)
+        if notes[1] then first_midi_done = true end
+        local del, last_sp, last_d = {}, nil, nil
+        for _, nt in ipairs(notes) do
+          local d
+          if chords and last_sp == nt.sp then d = last_d
+          else
+            local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, nt.sp)
+            local x = whole and (t - s) / span or (t - p) / l
+            d = math.random() < chance * amt(x)
+          end
+          last_sp, last_d = nt.sp, d
+          if d and not (protect and nt.sp == first_sp) then del[#del + 1] = nt.k end
+        end
+        table.sort(del, function(a, b) return a > b end)
+        for _, k in ipairs(del) do reaper.MIDI_DeleteNote(mt, k) end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        audio[#audio + 1] = it
+      end
+    end
+    for i, it in ipairs(audio) do
+      local x = (reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - s) / span
+      local d = math.random() < chance * amt(x)
+      if d and not (keep and i == 1) then reaper.DeleteTrackMediaItem(tr, it) end
+    end
+  end
+end
