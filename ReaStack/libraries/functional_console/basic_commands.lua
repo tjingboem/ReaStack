@@ -1451,3 +1451,70 @@ function quantize_shape(whole, preset, grid, strength, curve)
     end
   end
 end
+
+-- [ReaStack] Swing (27 Dec 2026): the off-beats move later. Swing % is where the off-beat lies within a pair of grid units:
+-- 50% = straight, 66.7% = triplet feel, up to 80%. Everything between the beats moves along in proportion, so the events on
+-- the beat stay and the ones in between keep their order. The events are the same as in Humanize and Quantize (MIDI notes,
+-- keeping their length; audio items). Presets: 1 Even, 2 Rising (from straight to the full swing), 3 Falling, 4 Curve (ReaCat:
+-- the curve times the swing). Item / Whole as in Quantize. Grid (the off-beat unit): 1 1/4, 2 1/8, 3 1/16, 4 1/32.
+-- Command: swg <whole 0|1> <preset> <grid> <swing %> <curve>
+local SWG_GRID_QN = { 1, 0.5, 0.25, 0.125 }
+
+local function swg_target(t, uqn, s) -- s = the off-beat place in the pair (0.5 = straight)
+  local qn = reaper.TimeMap2_timeToQN(0, t)
+  local P = 2 * uqn
+  local base = math.floor(qn / P) * P
+  local u = (qn - base) / P
+  local nu = (u <= 0.5) and (u / 0.5 * s) or (s + (u - 0.5) / 0.5 * (1 - s))
+  return reaper.TimeMap2_QNToTime(0, base + nu * P)
+end
+
+local function swg_notes(take, item, fn_s, uqn)
+  local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local ppq0 = reaper.MIDI_GetPPQPosFromProjTime(take, p)
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local _, _, _, sp, ep = reaper.MIDI_GetNote(take, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    local s = fn_s(t)
+    if s ~= 0.5 then
+      local nsp = math.max(ppq0, math.floor(reaper.MIDI_GetPPQPosFromProjTime(take, swg_target(t, uqn, s)) + 0.5))
+      reaper.MIDI_SetNote(take, k, nil, nil, nsp, nsp + (ep - sp), nil, nil, nil, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function swing_shape(whole, preset, grid, swing, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  local uqn = SWG_GRID_QN[math.floor(tonumber(grid) or 2)] or 0.5
+  local sw = math.max(0.5, math.min(0.8, (tonumber(swing) or 50) / 100))
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or sw == 0.5 then return end
+  local function s_of(a) return 0.5 + (sw - 0.5) * math.max(0, math.min(1, a or 0)) end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local function whole_s(t) return s_of(fn((t - s) / span)) end
+    for i = 1, #its do
+      local item = its[i]
+      local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+      local l = math.max(reaper.GetMediaItemInfo_Value(item, 'D_LENGTH'), 1e-9)
+      local mt = midi_take(item)
+      if mt then
+        if whole then swg_notes(mt, item, whole_s, uqn)
+        else swg_notes(mt, item, function(t) return s_of(fn((t - p) / l)) end, uqn) end
+      else
+        local so = reaper.GetMediaItemInfo_Value(item, 'D_SNAPOFFSET')
+        local sv = whole_s(p)
+        if sv ~= 0.5 then reaper.SetMediaItemInfo_Value(item, 'D_POSITION', math.max(0, swg_target(p + so, uqn, sv) - so)) end
+      end
+    end
+  end
+end

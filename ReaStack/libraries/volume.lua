@@ -146,6 +146,17 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'swing' then -- the swing over the passage (0 = straight, top = the full swing)
+    local p = num(ct.preset, 1)
+    if p == 1 then return function() return 1 end end
+    if p == 2 then return function(x) return x end end
+    if p == 3 then return function(x) return 1 - x end end
+    if p == 4 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return v[#v] end
+      return v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i) end end end
+    return nil
+  end
   if ct.type == 'quantize' then -- the strength over the passage
     local p, st = num(ct.preset, 1), math.max(0, math.min(100, num(ct.strength, 100))) / 100
     if p == 1 then return function() return st end end
@@ -627,6 +638,63 @@ function QuantizeCtl.draw(c)
     reaper.ImGui_EndCombo(ctx)
   end
   rv, ct.strength = reaper.ImGui_SliderDouble(ctx, 'Strength', num(ct.strength, 100), 0, 100, '%.0f%%')
+  changed = changed or rv
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Swing (27 Dec 2026): the off-beats later (50% straight, 66.7% triplet feel, up to 80%); presets Even, Rising,
+-- Falling, Curve; per Item or Whole (command "swg", swing_shape() in basic_commands.lua). The same events as Humanize.
+SwingCtl = {}
+local S_NAMES = { 'Even', 'Rising', 'Falling', 'Curve' }
+local S_GRIDS = { '1/4', '1/8', '1/16', '1/32' }
+
+function SwingCtl.new_control()
+  return { type = 'swing', label = 'Swing', iw = true, whole = false, preset = 1, grid = 2, swing = 62, curve = nil, curve_name = nil }
+end
+
+function SwingCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(SwingCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function SwingCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %d %s %s', c.cmd or 'swg', ct.whole and 1 or 0, num(ct.preset, 1), num(ct.grid, 2),
+    string.format('%.3f', num(ct.swing, 62)), curve)
+end
+
+function SwingCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or S_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #S_NAMES do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  ct.grid = num(ct.grid, 2)
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Grid', S_GRIDS[ct.grid] or '1/8') then
+    for i = 1, #S_GRIDS do
+      if reaper.ImGui_Selectable(ctx, S_GRIDS[i], i == ct.grid) then
+        if ct.grid ~= i then ct.grid = i; changed = true end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local v = num(ct.swing, 62)
+  local hint = (v < 50.5) and ' (straight)' or (math.abs(v - 66.7) < 0.6) and ' (triplet)' or ''
+  rv, ct.swing = reaper.ImGui_SliderDouble(ctx, 'Swing', v, 50, 80, '%.1f%%' .. hint)
   changed = changed or rv
   if curve_row(ct, 4) then changed = true end
   return changed

@@ -68,6 +68,7 @@ local grammar_table = {
   ["pns"] = {func = pan_shape, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Pan with presets, Item / Whole
   ["nrm"] = {func = normalize_shape, args = {"num", "num", "num"}}, -- [ReaStack] Normalize, Item / Whole
   ["qnt"] = {func = quantize_shape, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Quantize, Item / Whole
+  ["swg"] = {func = swing_shape, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Swing, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},
