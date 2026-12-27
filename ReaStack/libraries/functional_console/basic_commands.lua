@@ -1945,3 +1945,120 @@ function split_modes(whole, mode, times, grid, sens)
     end
   end
 end
+
+-- [ReaStack] Crossfade (27 Dec 2026): audio items that follow each other on a track fade into each other. The first item is
+-- made longer so it overlaps the next by Length (ms); the overlap gets a fade-out on the first and a fade-in on the next, in
+-- the Fade shape. Where items already overlap by more than Length, the whole overlap is the crossfade.
+-- Item: only items that touch or overlap (the pieces of a Split, a Stutter). Whole: every next item on the track, gaps closed
+-- (the first item is made longer up to the next): one passage without holes.
+-- Presets: 1 Even, 2 Rising (from short to Length), 3 Falling, 4 Curve (from ReaCat, times Length), over each track's passage.
+-- MIDI items are left alone. Command: xfd <whole 0|1> <preset> <length ms> <fade shape 0..4> <curve>
+function crossfade_shape(whole, preset, ms, fshape, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  local L = math.max(0, tonumber(ms) or 20) / 1000
+  fshape = math.max(0, math.min(4, math.floor(tonumber(fshape) or 0)))
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or L <= 0 then return end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = {}
+    for _, it in ipairs(by[tr]) do if not midi_take(it) then its[#its + 1] = it end end
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    if #its >= 2 then
+      local s, e = vol_span(its)
+      local span = math.max(e - s, 1e-9)
+      for i = 1, #its - 1 do
+        local a, b = its[i], its[i + 1]
+        local ap = reaper.GetMediaItemInfo_Value(a, 'D_POSITION')
+        local ae = ap + reaper.GetMediaItemInfo_Value(a, 'D_LENGTH')
+        local bp = reaper.GetMediaItemInfo_Value(b, 'D_POSITION')
+        local gap = bp - ae -- below 0: they overlap
+        local len = L * math.max(0, math.min(1, fn((bp - s) / span) or 0))
+        -- Item: items that touch, overlap, or have a gap no larger than the crossfade length (his wish, 27 Dec 2026)
+        if whole or gap <= math.max(len, 0.001) then
+          if len > 0 then
+            local over = -gap
+            if over < len then -- make the first longer, so it reaches len into the next
+              reaper.SetMediaItemInfo_Value(a, 'D_LENGTH', (bp + len) - ap)
+              over = len
+            end
+            set_fade(a, true, over, fshape)
+            set_fade(b, false, over, fshape)
+          end
+        end
+      end
+    end
+  end
+end
+
+-- [ReaStack] Random pitch (27 Dec 2026): each note (MIDI) or item (audio) a random pitch within the Range, the same again
+-- with the same seed. Presets: 1 Even (the full Range everywhere), 2 Rising (from nothing to the full Range), 3 Falling,
+-- 4 Curve (from ReaCat: the curve times the Range). Direction: 1 up and down, 2 up only, 3 down only.
+-- Item: the course runs over each MIDI item. Whole: over all selected items of a track. Audio items are single events:
+-- they always follow the course over their track's selection (the take pitch; Snap off gives cents).
+-- Chords: notes that start together move together (one draw per chord).
+-- Command: prn <whole 0|1> <preset> <range st> <direction> <snap 0|1> <chords 0|1> <curve>
+function random_pitch(whole, preset, range, dir, snap, chords, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  range = math.max(0, tonumber(range) or 0)
+  dir = math.floor(tonumber(dir) or 1)
+  snap, chords = (tonumber(snap) or 1) == 1, (tonumber(chords) or 1) == 1
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or range <= 0 then return end
+  local function amt(x) return math.max(0, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local function draw() -- always one draw per event: the same seed, the same pitches
+    local r = math.random()
+    if dir == 2 then return r elseif dir == 3 then return -r end
+    return r * 2 - 1
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local audio = {}
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then
+        local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local l = math.max(reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), 1e-9)
+        local _, n = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, n - 1 do
+          local _, _, _, sp, _, _, pitch = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, sp = sp, p = pitch }
+        end
+        table.sort(notes, function(a, b) if a.sp ~= b.sp then return a.sp < b.sp end return a.p < b.p end)
+        local last_sp, last_d
+        for _, nt in ipairs(notes) do
+          local d
+          if chords and last_sp == nt.sp then d = last_d else d = draw() end
+          last_sp, last_d = nt.sp, d
+          local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, nt.sp)
+          local x = whole and (t - s) / span or (t - p) / l
+          local np = math.max(0, math.min(127, nt.p + math.floor(d * range * amt(x) + 0.5)))
+          reaper.MIDI_SetNote(mt, nt.k, nil, nil, nil, nil, nil, np, nil, true)
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        audio[#audio + 1] = it
+      end
+    end
+    for _, it in ipairs(audio) do
+      local tk = reaper.GetActiveTake(it)
+      local x = (reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - s) / span
+      local v = draw() * range * amt(x)
+      if snap then v = math.floor(v + 0.5) end
+      reaper.SetMediaItemTakeInfo_Value(tk, 'D_PITCH', reaper.GetMediaItemTakeInfo_Value(tk, 'D_PITCH') + v)
+    end
+  end
+end

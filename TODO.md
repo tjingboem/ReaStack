@@ -143,4 +143,7 @@ the non-destructive route. Which actions are better as an automation item (non-d
    27 Dec: Note length BUILT (NoteLengthCtl, notelength_shape / command nln; Time group); tested by script (Flat, Rising Item/Whole, Falling, Legato with a chord, Curve), screenshot.
    27 Dec: Invert BUILT (InvertCtl, invert_shape / command inv; Pitch group); tested by script (Middle/First/Around, Item/Whole, audio take pitch, twice = back), screenshot.
    27 Dec: Split with modes BUILT (SplitCtl, split_modes / command spm, fc_add_new_item in state.lua; replaces Split in the list, name kept 'Split ' for favourites). Tested by script (Even/Grid Item and Whole, transients of a click file, notes with a chord, Random with seed), screenshot.
+   27 Dec: Crossfade BUILT (XfadeCtl, crossfade_shape / command xfd; Level group, A); tested by script (touching pieces, gap closed in Whole, existing overlap kept, Rising lengths, shape), screenshot.
+   27 Dec: Random pitch BUILT (RandPitchCtl, random_pitch / command prn; Pitch group, A/M); tested by script (seed repeats, other seed, up/down only, chords together/apart, Rising Item vs Whole, audio cents), screenshot.
+   OPEN (his word: later): how Crossfade W should work. Now W closes gaps by lengthening the item before; a full sample has no audio left, so with loop source on it starts again in the gap. Options: W = the course over the whole selection, no gap closing; gap closing only where the source has audio left; or no W for Crossfade.
 8. Michaela entry: michaela_tools.txt + Michaela.md rows written 27 Dec.

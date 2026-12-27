@@ -103,6 +103,10 @@ function build_command(tb)
         table.insert(t, InvertCtl.build(c))
       elseif ctype == 'splitm' then
         table.insert(t, SplitCtl.build(c))
+      elseif ctype == 'crossfade' then
+        table.insert(t, XfadeCtl.build(c))
+      elseif ctype == 'randpitch' then
+        table.insert(t, RandPitchCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -149,6 +153,10 @@ function reset_command(cmd)
         InvertCtl.reset(c.control)
       elseif c.control.type == 'splitm' then
         SplitCtl.reset(c.control)
+      elseif c.control.type == 'crossfade' then
+        XfadeCtl.reset(c.control)
+      elseif c.control.type == 'randpitch' then
+        RandPitchCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -188,6 +196,10 @@ function draw_gui_from_command(c)
     rv = InvertCtl.draw(c)
   elseif ctype == 'splitm' then
     rv = SplitCtl.draw(c)
+  elseif ctype == 'crossfade' then
+    rv = XfadeCtl.draw(c)
+  elseif ctype == 'randpitch' then
+    rv = RandPitchCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)

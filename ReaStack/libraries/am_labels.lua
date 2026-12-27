@@ -5,6 +5,7 @@
 -- Fade Out, Reverse and Pitch Ramp got MIDI versions the same day (basic_commands.lua), so they are A/M now.
 -- Only the label shown changes: the names in modifiers.json, in saved stacks and in favourites stay as they were.
 local AUDIO_ONLY = {
+  ['Crossfade'] = 'Audio items fade into each other. Presets: Even, Rising, Falling, or a curve from ReaCat (the length over the passage).\nItem: items that touch, or with a gap up to the Length. Whole: every next item, gaps closed.\nRight-click the header to switch.\nMIDI items are left alone.',
 }
 local PARTLY = { -- A/M, with a note on what happens on MIDI items
   ['Volume'] = 'Presets: Flat, Fade In, Fade Out, Swell, Ramp up, Ramp down, Click guard, or a curve from ReaCat.\nItem: each item on its own (smooth). Whole: over all selected items of a track (steps).\nRight-click the header to switch.\nMIDI: the velocities of the notes change (Flat: the item volume; Click guard: audio only).',
@@ -18,6 +19,7 @@ local PARTLY = { -- A/M, with a note on what happens on MIDI items
   ['Take Offset'] = 'Moves the start inside the source (added to what is there). Presets: Flat, Scan forward, Scan back, Random (the seed), or a curve from ReaCat.\nItem: steps over the items of each source file. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the content of the item moves.',
   ['Note length'] = 'Staccato to legato. Presets: Flat (% of the length), Rising, Falling (from Shortest to Longest), Legato (up to the next note), or a curve from ReaCat.\nItem: the course runs over each MIDI item. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes. Audio: the item lengths (always over the selection).',
   ['Invert'] = 'Mirrors the pitches, high becomes low. Presets: Middle (the range stays), Around a note, First note (it stays).\nItem: the axis from each MIDI item. Whole: from all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes. Audio: the take pitch of the items (always over the selection).',
+  ['Random pitch'] = 'A random pitch for each note or item within the Range, the same again with the same seed. Presets: Even, Rising, Falling, or a curve from ReaCat (the curve times the Range).\nItem: the course runs over each MIDI item. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes (chords can move together). Audio: the take pitch of the items (always over the selection).',
   ['Split'] = 'Modes: Even (Times parts), Grid, Transients (audio), Notes (MIDI), Random (the seed).\nItem: each item on its own (Grid counted from each item start). Whole: all selected items of a track as one passage (Grid: the project grid).\nRight-click the header to switch.',
   ['Reverse'] = 'On a MIDI item the notes and controllers are mirrored in time.',
   ['Beat Chopper'] = 'On MIDI items its Fade Out lowers the velocities.',

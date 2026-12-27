@@ -74,6 +74,8 @@ local grammar_table = {
   ["nln"] = {func = notelength_shape, args = {"num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Note length, Item / Whole
   ["inv"] = {func = invert_shape, args = {"num", "num", "num"}}, -- [ReaStack] Invert, Item / Whole
   ["spm"] = {func = split_modes, args = {"num", "num", "num", "num", "num"}}, -- [ReaStack] Split with modes, Item / Whole
+  ["xfd"] = {func = crossfade_shape, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Crossfade, Item / Whole
+  ["prn"] = {func = random_pitch, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Random pitch, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},

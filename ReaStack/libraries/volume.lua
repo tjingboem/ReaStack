@@ -146,6 +146,17 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'crossfade' or ct.type == 'randpitch' then -- the crossfade length / the range over the passage
+    local p = num(ct.preset, 1)
+    if p == 1 then return function() return 1 end end
+    if p == 2 then return function(x) return x end end
+    if p == 3 then return function(x) return 1 - x end end
+    if p == 4 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return v[#v] end
+      return v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i) end end end
+    return nil
+  end
   if ct.type == 'notelength' then -- the length in % over the passage (the top is 200%)
     local p = num(ct.preset, 1)
     local lo, hi = num(ct.lo, 25) / 200, num(ct.hi, 100) / 200
@@ -1001,5 +1012,116 @@ function SplitCtl.draw(c)
   else
     reaper.ImGui_TextDisabled(ctx, 'MIDI: before each note (a chord counts once)')
   end
+  return changed
+end
+
+-- [ReaStack] Crossfade (27 Dec 2026): Even, Rising, Falling, Curve (the length over the passage); Length, Fade shape; per Item
+-- (items that touch) or Whole (every next item, gaps closed). Command "xfd", crossfade_shape() in basic_commands.lua.
+XfadeCtl = {}
+local X_NAMES = { 'Even', 'Rising', 'Falling', 'Curve' }
+
+function XfadeCtl.new_control()
+  return { type = 'crossfade', label = 'Crossfade', iw = true, whole = false, preset = 1, ms = 20, fshape = 0, curve = nil, curve_name = nil }
+end
+
+function XfadeCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(XfadeCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function XfadeCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %d %s', c.cmd or 'xfd', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.2f', num(ct.ms, 20)), num(ct.fshape, 0), curve)
+end
+
+function XfadeCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or X_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #X_NAMES do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  rv, ct.ms = reaper.ImGui_SliderDouble(ctx, 'Length (ms)', num(ct.ms, 20), 1, 500, '%.0f')
+  changed = changed or rv
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Fade shape', FADE_SHAPES[num(ct.fshape, 0) + 1] or 'Linear') then
+    for i = 1, #FADE_SHAPES do
+      if reaper.ImGui_Selectable(ctx, FADE_SHAPES[i], i - 1 == num(ct.fshape, 0)) then ct.fshape = i - 1; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  reaper.ImGui_TextDisabled(ctx, ct.whole and 'Every next item; gaps are closed' or 'Items that touch, or with a gap up to the Length')
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Random pitch (27 Dec 2026): Even, Rising, Falling, Curve (the Range over the passage); Range, Direction,
+-- Snap (audio: whole semitones or cents), Chords together; per Item or Whole. Command "prn", random_pitch() in basic_commands.lua.
+RandPitchCtl = {}
+local RP_NAMES = { 'Even', 'Rising', 'Falling', 'Curve' }
+local RP_DIRS = { 'Up and down', 'Up only', 'Down only' }
+
+function RandPitchCtl.new_control()
+  return { type = 'randpitch', label = 'Random pitch', iw = true, whole = false, preset = 1, range = 7, dir = 1, snap = true, chords = true, curve = nil, curve_name = nil }
+end
+
+function RandPitchCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(RandPitchCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function RandPitchCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %d %d %d %d %s', c.cmd or 'prn', ct.whole and 1 or 0, num(ct.preset, 1), math.floor(num(ct.range, 7)),
+    num(ct.dir, 1), (ct.snap == false) and 0 or 1, (ct.chords == false) and 0 or 1, curve)
+end
+
+function RandPitchCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or RP_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #RP_NAMES do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local r = math.floor(num(ct.range, 7))
+  rv, r = reaper.ImGui_SliderInt(ctx, 'Range (semitones)', r, 1, 24, '%d')
+  if rv then ct.range = r; changed = true end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Direction', RP_DIRS[num(ct.dir, 1)] or RP_DIRS[1]) then
+    for i = 1, #RP_DIRS do
+      if reaper.ImGui_Selectable(ctx, RP_DIRS[i], i == num(ct.dir, 1)) then ct.dir = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  rv, ct.chords = reaper.ImGui_Checkbox(ctx, 'Chords together', ct.chords ~= false)
+  changed = changed or rv
+  reaper.ImGui_SameLine(ctx, 0, 16)
+  rv, ct.snap = reaper.ImGui_Checkbox(ctx, 'Audio: whole semitones', ct.snap ~= false)
+  changed = changed or rv
+  reaper.ImGui_TextDisabled(ctx, 'New seed: other pitches')
+  if curve_row(ct, 4) then changed = true end
   return changed
 end

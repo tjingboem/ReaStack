@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Split, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Split", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Split, Crossfade, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Random pitch", "Split", "Crossfade", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,7 +104,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Split, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Split, Crossfade, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
@@ -168,6 +168,28 @@ Invert mirrors the pitches: what went up goes down, high becomes low. Invert twi
 - **Per Item** (I, dark green): the axis is found in each MIDI item, so each item is mirrored in its own range.
 - **Whole selection** (W, dark red): one axis for all selected items of a track.
 - Audio: the take pitch of the items is mirrored (items transposed 0, +3, +5, +7 become +7, +4, +2, 0 with Middle). Around a note mirrors around the original pitch. Audio items always use their track's selection.
+
+## Random pitch
+
+Random pitch gives each note (MIDI) or each item (audio) a random pitch within the Range. The same seed gives the same pitches again; press New next to Seed for other ones.
+
+- **Range** (1 to 24 semitones): how far a pitch can move.
+- **Direction**: Up and down, Up only, Down only.
+- **Chords together** (on): notes that start at the same time move by the same amount, so a chord keeps its shape. Off: each note on its own.
+- **Audio: whole semitones** (on): the take pitch moves in whole semitones. Off: in cents as well, for a detuned, out-of-tune colour.
+
+| Preset | How far the pitches move |
+|---|---|
+| Even | The full Range everywhere. |
+| Rising | From no change at the start to the full Range at the end. |
+| Falling | From the full Range to no change. |
+| Curve | A curve from ReaCat times the Range. |
+
+- **Per Item** (I, dark green): the course (Rising, Falling, Curve) runs over each MIDI item, so each item starts again.
+- **Whole selection** (W, dark red): the course runs once over all selected items of a track.
+- Audio items always follow the course over their track's selection.
+
+With Even, I and W give the same result.
 
 ## Humanize
 
@@ -295,6 +317,23 @@ Split cuts items into pieces. The pieces are new items that the next modifiers w
 - Random can make very short pieces; a new seed gives other places.
 - Beat Chopper and saved stacks with the old Split still work as before.
 
+## Crossfade
+
+Crossfade lets audio items that follow each other on a track fade into each other. The first item is made longer so it overlaps the next by the Length; the overlap gets a fade-out on the first and a fade-in on the next. Where items already overlap by more than the Length, the whole overlap becomes the crossfade.
+
+- **Length** (1 to 500 ms) and **Fade shape** (Linear, Fast, Slow, S-curve, S-curve steep, as in Volume).
+- **Per Item** (I, dark green): items that touch or overlap get a crossfade, such as the pieces of a Split or a Stutter, and also items with a small gap, up to the Length (at 200 ms, items 150 ms apart are joined). Items further apart stay as they are.
+- **Whole selection** (W, dark red): every next item on the track; gaps are closed (the item before is made longer up to the next), so the track becomes one passage without holes.
+
+| Preset | The crossfade length |
+|---|---|
+| Even | The Length everywhere. |
+| Rising | From short to the Length over the passage. |
+| Falling | From the Length to short. |
+| Curve | A curve from ReaCat times the Length. |
+
+MIDI items are left alone (A). Split followed by Shuffle Items and Crossfade gives a reordered passage without clicks.
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -333,6 +372,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 
 | Modifier | What it does |
 |---|---|
+| Crossfade (A) | Lets items fade into each other: Length, Fade shape, presets and curves, per Item (items that touch, or a gap up to the Length) or over the Whole selection (gaps closed) (chapter "Crossfade"). |
 | Mute (A/M) | Mutes the selected items. |
 | Normalize (A/M) | Peak or RMS to a target, per Item or over the Whole selection (chapter "Normalize"). |
 | Pan (A/M) | Places between left and right with presets (Flat, sweeps, Alternate, Random) and curves, per Item or over the Whole selection (chapter "Pan"). |
@@ -343,6 +383,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Modifier | What it does |
 |---|---|
 | Invert (A/M) | Mirrors the pitches around the middle, a note or the first note, per Item or over the Whole selection (chapter "Invert"). |
+| Random pitch (A/M) | A random pitch for each note or item within the Range, up and down or one way, with presets and curves, per Item or over the Whole selection (chapter "Random pitch"). |
 | Transpose (A/M) | Pitch with presets (Flat, Ramp up, Ramp down) and curves, per Item or over the Whole selection (chapter "Transpose"). |
 
 ### Cut
