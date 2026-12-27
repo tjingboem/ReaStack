@@ -96,20 +96,30 @@ function draw_mods(mods, filter)
       local add_whole = false
       if iw then
         local aw = reaper.ImGui_GetContentRegionAvail(ctx)
-        r, v = reaper.ImGui_Selectable(ctx, mod_label(mod), false, 0, aw - 44)
+        -- the name is not clickable (his wish, 27 Dec 2026): I or W has to be chosen. It stays a Selectable without a
+        -- highlight, for the tooltip and the right-click menu.
+        reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderHovered(), 0x00000000)
+        reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderActive(), 0x00000000)
+        reaper.ImGui_Selectable(ctx, mod_label(mod), false, 0, aw - 44)
+        reaper.ImGui_PopStyleColor(ctx, 2)
         mod_am_tooltip(mod)
+        r = false
         reaper.ImGui_SameLine(ctx, aw - 38)
+        -- I and W the same size (his wish, 27 Dec 2026): both as wide as the W
+        local bw = reaper.ImGui_CalcTextSize(ctx, 'W') + 8
+        reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_FramePadding(), 4, 0)
         reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Button(), 0x2F5A48FF)
         reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_ButtonHovered(), 0x3D7560FF)
-        if reaper.ImGui_SmallButton(ctx, 'I##iwI') then r = true end
+        if reaper.ImGui_Button(ctx, 'I##iwI', bw, 0) then r = true end
         if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Add per Item: each item on its own') end
         reaper.ImGui_PopStyleColor(ctx, 2)
         reaper.ImGui_SameLine(ctx, 0, 3)
         reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Button(), 0x6B2A2AFF)
         reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_ButtonHovered(), 0x8A3838FF)
-        if reaper.ImGui_SmallButton(ctx, 'W##iwW') then r = true; add_whole = true end
+        if reaper.ImGui_Button(ctx, 'W##iwW', bw, 0) then r = true; add_whole = true end
         if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Add over the Whole selection (each track its own span)') end
         reaper.ImGui_PopStyleColor(ctx, 2)
+        reaper.ImGui_PopStyleVar(ctx)
       else
         r, v = reaper.ImGui_Selectable(ctx, mod_label(mod), false) -- [ReaStack] with (A), (M) or (A/M)
         mod_am_tooltip(mod)

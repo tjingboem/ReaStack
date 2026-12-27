@@ -1107,3 +1107,163 @@ function humanize_shape(whole, preset, pct, db, curve)
     end
   end
 end
+
+-- [ReaStack] Pan (27 Dec 2026): presets 1 Flat, 2 Left to right, 3 Right to left, 4 Alternate, 5 Random (the seed), 6 Curve
+-- (from ReaCat: 0 = left, 1 = right). Width (0..100 %) is how far the ramps, Alternate, Random and the curve reach from the
+-- middle. Pan is added to what is there, so two Pans in a stack add up (and stay inside hard left / hard right).
+-- Audio: Flat and the Whole selection change the take pan (one place per item); per Item, ramps and curves write a take pan
+-- envelope inside each item. Alternate and Random give each audio item its own place.
+-- MIDI: CC10 (pan) just before each note, from the course at the note start; per Item the course runs over each item,
+-- Whole over all selected items of a track; Alternate and Random go note by note.
+-- Command: pns <whole 0|1> <preset> <pan -100..100> <width %> <curve>
+local function pan_take_envelope(item, fn_pan) -- fn_pan(x 0..1) -> -1..1
+  local take = reaper.GetActiveTake(item)
+  if not take then return end
+  local env = reaper.GetTakeEnvelopeByName(take, 'Pan')
+  if not env then
+    local keep = get_selected_items()
+    reaper.SelectAllMediaItems(0, false)
+    reaper.SetMediaItemSelected(item, true)
+    reaper.Main_OnCommand(40694, 0) -- Take: Toggle take pan envelope
+    reaper.SelectAllMediaItems(0, false)
+    for i = 1, #keep do if reaper.ValidatePtr(keep[i], 'MediaItem*') then reaper.SetMediaItemSelected(keep[i], true) end end
+    env = reaper.GetTakeEnvelopeByName(take, 'Pan')
+    if not env then return end
+  end
+  local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+  local rate = reaper.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE')
+  if rate <= 0 then rate = 1 end
+  local mode = reaper.GetEnvelopeScalingMode(env)
+  reaper.DeleteEnvelopePointRange(env, -1, l * rate + 1)
+  local N = 32
+  for i = 0, N do
+    local x = i / N
+    -- PAN_ENV_SIGN: REAPER's pan envelopes count left as positive
+    reaper.InsertEnvelopePoint(env, x * l * rate, reaper.ScaleToEnvelopeMode(mode, PAN_ENV_SIGN * fn_pan(x)), 0, 0, false, true)
+  end
+  reaper.Envelope_SortPoints(env)
+end
+PAN_ENV_SIGN = -1
+
+local function pan_add_take(item, d)
+  local take = reaper.GetActiveTake(item)
+  if not take or d == 0 then return end
+  local v = reaper.GetMediaItemTakeInfo_Value(take, 'D_PAN') + d
+  reaper.SetMediaItemTakeInfo_Value(take, 'D_PAN', math.max(-1, math.min(1, v)))
+end
+
+-- CC10 before each note: fn(project time, note number in the item) -> -1..1, added to the CC10 that was there (64 = middle).
+-- A CC10 that already sits at that spot (an earlier Pan in the stack) is changed, not doubled.
+local function pan_midi(take, item, fn)
+  local _, n, nc = reaper.MIDI_CountEvts(take)
+  local old = {} -- per channel: the CC10 events that were there, by ppq
+  for k = 0, nc - 1 do
+    local _, _, _, ppq, chmsg, chan, msg2, msg3 = reaper.MIDI_GetCC(take, k)
+    if chmsg == 0xB0 and msg2 == 10 then old[chan] = old[chan] or {}; table.insert(old[chan], { ppq, msg3, k }) end
+  end
+  for _, list in pairs(old) do table.sort(list, function(a, b) return a[1] < b[1] end) end
+  local function old_at(chan, ppq)
+    local v, idx = 64, nil
+    for _, e in ipairs(old[chan] or {}) do
+      if e[1] <= ppq then v = e[2]; idx = (e[1] == ppq) and e[3] or nil else break end
+    end
+    return v, idx
+  end
+  local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local ppq0 = reaper.MIDI_GetPPQPosFromProjTime(take, p)
+  local notes = {}
+  for k = 0, n - 1 do
+    local _, _, _, sp, _, chan = reaper.MIDI_GetNote(take, k)
+    notes[#notes + 1] = { sp, chan }
+  end
+  table.sort(notes, function(a, b) return a[1] < b[1] end)
+  local sets, adds = {}, {}
+  for i, nt in ipairs(notes) do
+    local at = math.max(ppq0, nt[1] - 1)
+    local d = fn(reaper.MIDI_GetProjTimeFromPPQPos(take, nt[1]), i) or 0
+    local ov, idx = old_at(nt[2], at)
+    local v = math.max(0, math.min(127, math.floor(ov + d * 63.5 + 0.5)))
+    if idx then sets[#sets + 1] = { idx, v } else adds[#adds + 1] = { at, nt[2], v } end
+  end
+  for _, e in ipairs(sets) do reaper.MIDI_SetCC(take, e[1], nil, nil, nil, nil, nil, nil, e[2], true) end
+  for _, e in ipairs(adds) do reaper.MIDI_InsertCC(take, false, false, e[1], 0xB0, e[2], 10, e[3]) end
+  reaper.MIDI_Sort(take)
+end
+
+-- the first and last event start of an item: its notes (MIDI) or the item itself (audio)
+local function pan_event_range(item)
+  local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local mt = midi_take(item)
+  if not mt then return p, p end
+  local _, n = reaper.MIDI_CountEvts(mt)
+  local a, b = math.huge, -math.huge
+  for k = 0, n - 1 do
+    local _, _, _, sp = reaper.MIDI_GetNote(mt, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, sp)
+    a, b = math.min(a, t), math.max(b, t)
+  end
+  if a > b then return p, p end
+  return a, b
+end
+
+function pan_shape(whole, preset, pan, width, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  pan = math.max(-100, math.min(100, tonumber(pan) or 0)) / 100
+  local wd = math.max(0, math.min(100, tonumber(width) or 100)) / 100
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local function place(v) return (2 * v - 1) * wd end -- 0..1 -> left..right within the width
+
+  if preset == 1 then
+    for i = 1, #items do
+      local mt = midi_take(items[i])
+      if mt then pan_midi(mt, items[i], function() return pan end) else pan_add_take(items[i], pan) end
+    end
+    return
+  end
+
+  local fn -- the course 0..1 over x (ramps and curve)
+  if preset == 2 then fn = function(x) return x end
+  elseif preset == 3 then fn = function(x) return 1 - x end
+  elseif preset == 6 then fn = vol_shape_fn(8, curve); if not fn then return end end
+
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    -- the course runs from the first event to the last one (so Left to right ends hard right on the last item or note)
+    local s, e = math.huge, -math.huge
+    for i = 1, #its do local a, b = pan_event_range(its[i]); s, e = math.min(s, a), math.max(e, b) end
+    local span = math.max(e - s, 1e-9)
+    local count = 0 -- events so far on this track (Alternate over the Whole selection)
+    for i = 1, #its do
+      local item = its[i]
+      local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+      local l = math.max(reaper.GetMediaItemInfo_Value(item, 'D_LENGTH'), 1e-9)
+      local mt = midi_take(item)
+      if preset == 4 or preset == 5 then -- Alternate, Random: event by event
+        local function ev(k)
+          if preset == 4 then return ((k % 2 == 1) and -1 or 1) * wd end
+          return (math.random() * 2 - 1) * wd
+        end
+        if mt then
+          pan_midi(mt, item, function(_, k) if whole then count = count + 1; return ev(count) end return ev(k) end)
+        else
+          count = count + 1
+          pan_add_take(item, ev(count))
+        end
+      elseif mt then
+        if whole then pan_midi(mt, item, function(t) return place(fn((t - s) / span)) end)
+        else
+          local a, b = pan_event_range(item)
+          pan_midi(mt, item, function(t) return place(fn((t - a) / math.max(b - a, 1e-9))) end)
+        end
+      elseif whole then
+        pan_add_take(item, place(fn((p - s) / span))) -- steps: one place per item, from where it starts
+      else
+        pan_take_envelope(item, function(x) return place(fn(x)) end)
+      end
+    end
+  end
+end

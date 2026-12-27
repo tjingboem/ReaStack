@@ -85,6 +85,8 @@ function build_command(tb)
         table.insert(t, TransposeCtl.build(c))
       elseif ctype == 'humanize' then
         table.insert(t, HumanizeCtl.build(c))
+      elseif ctype == 'pan' then
+        table.insert(t, PanCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -113,6 +115,8 @@ function reset_command(cmd)
         TransposeCtl.reset(c.control)
       elseif c.control.type == 'humanize' then
         HumanizeCtl.reset(c.control)
+      elseif c.control.type == 'pan' then
+        PanCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -134,6 +138,8 @@ function draw_gui_from_command(c)
     rv = TransposeCtl.draw(c)
   elseif ctype == 'humanize' then
     rv = HumanizeCtl.draw(c)
+  elseif ctype == 'pan' then
+    rv = PanCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)

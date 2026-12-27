@@ -146,6 +146,20 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'pan' then -- bottom = left, top = right
+    local p, wd = num(ct.preset, 1), math.max(0, math.min(100, num(ct.width, 100))) / 100
+    local function w(v) return 0.5 + (v - 0.5) * wd end
+    if p == 1 then local v = (num(ct.pan, 0) + 100) / 200; return function() return v end end
+    if p == 2 then return function(x) return w(x) end end
+    if p == 3 then return function(x) return w(1 - x) end end
+    if p == 4 then return function(x) return w((math.floor(x * 8 - 1e-9) % 2 == 0) and 0 or 1) end end
+    if p == 5 then return function(x) local k = math.floor(x * 12 - 1e-9); return w((math.sin(k * 12.9898) * 43758.5453) % 1) end end
+    if p == 6 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return w(v[#v]) end
+      return w(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
+    return nil
+  end
   if ct.type == 'humanize' then
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
@@ -453,5 +467,55 @@ function HumanizeCtl.draw(c)
   rv, ct.db = reaper.ImGui_SliderDouble(ctx, 'Level (dB)', num(ct.db, 2), 0, 12, '%.1f')
   changed = changed or rv
   if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Pan (27 Dec 2026): presets Flat, Left to right, Right to left, Alternate, Random, Curve (0 = left, 1 = right);
+-- per Item or Whole (command "pns", pan_shape() in basic_commands.lua); CC10 on MIDI items
+PanCtl = {}
+local P_NAMES = { 'Flat', 'Left to right', 'Right to left', 'Alternate', 'Random', 'Curve' }
+
+function PanCtl.new_control()
+  return { type = 'pan', label = 'Pan', iw = true, whole = false, preset = 1, pan = 0, width = 100, curve = nil, curve_name = nil }
+end
+
+function PanCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(PanCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function PanCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %s %s', c.cmd or 'pns', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.3f', num(ct.pan, 0)), string.format('%.3f', num(ct.width, 100)), curve)
+end
+
+function PanCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 6 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or P_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Flat') then
+    for i = 1, #P_NAMES do
+      if i ~= 6 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if ct.preset == 1 then
+    local v = num(ct.pan, 0)
+    local fmt = (v < -0.5) and string.format('%.0f%%%% L', -v) or (v > 0.5) and string.format('%.0f%%%% R', v) or 'Centre'
+    rv, ct.pan = reaper.ImGui_SliderDouble(ctx, 'Pan', v, -100, 100, fmt)
+  else
+    rv, ct.width = reaper.ImGui_SliderDouble(ctx, 'Width', num(ct.width, 100), 0, 100, '%.0f%%')
+  end
+  changed = changed or rv
+  if curve_row(ct, 6) then changed = true end
   return changed
 end

@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose and Humanize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose" and "Humanize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize and Pan can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize" and "Pan").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -101,8 +101,10 @@ Volume is the one modifier for level. The fades, the swell and the ramps are pre
 
 Volume can be added in two ways. In the list, the row of Volume has two small buttons at the right:
 
-- **I** (green) adds it **per Item**: each item gets the change on its own. Clicking the name does the same.
+- **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
+
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Pan).
 
 In the stack, the header of a Volume per Item is dark green; a Volume over the Whole selection is dark red and says [whole]. Right-click the header to switch between Per Item and Whole selection.
 
@@ -173,6 +175,23 @@ Per Item the preset runs over each MIDI item, so every item gets tighter or loos
 
 Humanize works with the stack: put it after Split or Stutter to loosen the pieces, and follow it with Fix Overlaps when moved items overlap.
 
+## Pan
+
+Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
+
+| Preset | Per Item | Whole selection |
+|---|---|---|
+| Flat | The same place for every item: the Pan slider. | The same. |
+| Left to right, Right to left | A sweep inside each item. | From item to item: the first item at one side, the last at the other. |
+| Alternate | Left, right, left, right ... | The same, counted over the whole selection. |
+| Random | A place of its own for each item or note, from the seed. | The same. |
+| Curve | A curve from ReaCat inside each item: low = left, high = right. | The curve over the passage, one place per item. |
+
+- **Width** (0 to 100%): how far the presets other than Flat reach from the middle. 100% is hard left to hard right, 50% half-way.
+- Pan is added to what is there. Two Pans in a stack add up, and a place never goes past hard left or hard right.
+- Audio: Flat and the Whole selection change the take pan, one place per item. Per Item, the sweeps and curves write a take pan envelope inside each item. Alternate and Random give each audio item its own place.
+- MIDI: a pan controller (CC10) just before each note. Sweeps and curves run from the first note to the last, so the last note gets the far side. A synth must follow CC10 to be heard moving.
+
 ## The modifiers
 
 A modifier says (A) when it works on audio items only and (A/M) when it works on audio and MIDI items. Hover over a modifier for a note on what it does on MIDI. Modifiers of your own (Builder) have no label.
@@ -182,6 +201,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Modifier | What it does |
 |---|---|
 | Mute (A/M) | Mutes the selected items. |
+| Pan (A/M) | Places between left and right with presets (Flat, sweeps, Alternate, Random) and curves, per Item or over the Whole selection (chapter "Pan"). |
 | Volume (A/M) | Level, fades, swell, ramps and curves, per Item or over the Whole selection (chapter "Volume"). |
 
 ### Pitch
