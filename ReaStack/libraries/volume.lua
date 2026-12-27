@@ -939,3 +939,67 @@ function InvertCtl.draw(c)
   reaper.ImGui_TextDisabled(ctx, hint)
   return changed
 end
+
+-- [ReaStack] Split with modes (27 Dec 2026): Even, Grid, Transients, Notes, Random; per Item or Whole (command "spm",
+-- split_modes() in basic_commands.lua). Replaces Split in the list (the spl command stays for saved stacks).
+SplitCtl = {}
+local SP_NAMES = { 'Even', 'Grid', 'Transients', 'Notes', 'Random' }
+local SP_GRIDS = { 'Project grid', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4T', '1/8T', '1/16T' }
+
+function SplitCtl.new_control()
+  return { type = 'splitm', label = 'Split', iw = true, whole = false, preset = 1, times = 2, grid = 5, sens = 50 }
+end
+
+function SplitCtl.reset(ct)
+  local whole = ct.whole
+  for k, v in pairs(SplitCtl.new_control()) do ct[k] = v end
+  ct.whole = whole
+end
+
+function SplitCtl.build(c)
+  local ct = c.control
+  return string.format('%s %d %d %d %d %s', c.cmd or 'spm', ct.whole and 1 or 0, num(ct.preset, 1), num(ct.times, 2), num(ct.grid, 5),
+    string.format('%.1f', num(ct.sens, 50)))
+end
+
+function SplitCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Mode', SP_NAMES[ct.preset] or 'Even') then
+    for i = 1, #SP_NAMES do
+      if reaper.ImGui_Selectable(ctx, SP_NAMES[i], i == ct.preset) then
+        if ct.preset ~= i then ct.preset = i; changed = true end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local p = ct.preset
+  if p == 1 or p == 5 then
+    local n = math.floor(num(ct.times, 2))
+    rv, n = reaper.ImGui_SliderInt(ctx, 'Times', n, 1, 16)
+    if rv then ct.times = n; changed = true end
+    reaper.ImGui_TextDisabled(ctx, ct.whole and 'The passage of each track into equal parts' or 'Each item into equal parts')
+    if p == 5 then reaper.ImGui_SameLine(ctx, 0, 0); reaper.ImGui_TextDisabled(ctx, ', at random places (seed)') end
+  elseif p == 2 then
+    ct.grid = num(ct.grid, 5)
+    reaper.ImGui_SetNextItemWidth(ctx, 180)
+    if reaper.ImGui_BeginCombo(ctx, 'Grid', SP_GRIDS[ct.grid] or '1/16') then
+      for i = 1, #SP_GRIDS do
+        if reaper.ImGui_Selectable(ctx, SP_GRIDS[i], i == ct.grid) then
+          if ct.grid ~= i then ct.grid = i; changed = true end
+        end
+      end
+      reaper.ImGui_EndCombo(ctx)
+    end
+    reaper.ImGui_TextDisabled(ctx, ct.whole and 'On the grid lines of the project' or 'Counted from the start of each item')
+  elseif p == 3 then
+    rv, ct.sens = reaper.ImGui_SliderDouble(ctx, 'Sensitivity', num(ct.sens, 50), 0, 100, '%.0f%%')
+    changed = changed or rv
+    reaper.ImGui_TextDisabled(ctx, 'Audio: where a sound starts')
+  else
+    reaper.ImGui_TextDisabled(ctx, 'MIDI: before each note (a chord counts once)')
+  end
+  return changed
+end

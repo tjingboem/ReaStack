@@ -142,4 +142,5 @@ the non-destructive route. Which actions are better as an automation item (non-d
    27 Dec: Take Offset BUILT (TakeOffsetCtl, takeoffset_shape / command tof; replaces Take Offset (Seconds), old ofs command stays for saved stacks). Item = steps per source file, Whole = per track. Headers: [item]/[whole] left, bold name centred; slider handle 11 px. Tested by script, screenshot.
    27 Dec: Note length BUILT (NoteLengthCtl, notelength_shape / command nln; Time group); tested by script (Flat, Rising Item/Whole, Falling, Legato with a chord, Curve), screenshot.
    27 Dec: Invert BUILT (InvertCtl, invert_shape / command inv; Pitch group); tested by script (Middle/First/Around, Item/Whole, audio take pitch, twice = back), screenshot.
+   27 Dec: Split with modes BUILT (SplitCtl, split_modes / command spm, fc_add_new_item in state.lua; replaces Split in the list, name kept 'Split ' for favourites). Tested by script (Even/Grid Item and Whole, transients of a click file, notes with a chord, Random with seed), screenshot.
 8. Michaela entry: michaela_tools.txt + Michaela.md rows written 27 Dec.

@@ -1818,3 +1818,130 @@ function invert_shape(whole, preset, note)
     end
   end
 end
+
+-- [ReaStack] Split with modes (27 Dec 2026): 1 Even (Times equal parts), 2 Grid, 3 Transients (audio: where the sound starts),
+-- 4 Notes (MIDI: before each note start), 5 Random (Times parts at random places, the seed).
+-- Item: each item on its own (Even and Random: each item into Times parts; Grid: counted from the start of each item).
+-- Whole: all selected items of a track as one passage (Even and Random: the passage into Times parts, the cuts fall where
+-- they fall; Grid: the project's grid lines). Transients and Notes are found in each item, in both modes.
+-- Command: spm <whole 0|1> <mode> <times> <grid> <sensitivity %>
+local function spm_cut(item, times) -- split one item at the project times (sorted), the new pieces into new_items
+  local cur = item
+  for _, t in ipairs(times) do
+    local p = reaper.GetMediaItemInfo_Value(cur, 'D_POSITION')
+    local l = reaper.GetMediaItemInfo_Value(cur, 'D_LENGTH')
+    if t > p + 0.001 and t < p + l - 0.001 then
+      local right = reaper.SplitMediaItem(cur, t)
+      if right then fc_add_new_item(right); cur = right end
+    end
+  end
+end
+
+local function spm_transients(item, sens) -- project times where the sound starts (audio items)
+  local take = reaper.GetActiveTake(item)
+  if not take or reaper.TakeIsMIDI(take) then return {} end
+  local src = reaper.GetMediaItemTake_Source(take)
+  if not src then return {} end
+  local pos = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local acc = reaper.CreateTakeAudioAccessor(take)
+  local sr, win = 44100, 441 -- 10 ms
+  local nch = math.max(1, math.min(2, reaper.GetMediaSourceNumChannels(src)))
+  local t0, t1 = reaper.GetAudioAccessorStartTime(acc), reaper.GetAudioAccessorEndTime(acc)
+  local buf = reaper.new_array(win * nch)
+  local jump = 18 - 0.14 * math.max(0, math.min(100, sens)) -- dB rise that counts as a start: 18 dB (0%) to 4 dB (100%)
+  local hist, out, last = {}, {}, -1
+  local t = t0
+  while t + win / sr <= t1 do
+    buf.clear()
+    reaper.GetAudioAccessorSamples(acc, sr, nch, t, win, buf)
+    local v, sum = buf.table(), 0
+    for i = 1, #v do sum = sum + v[i] * v[i] end
+    local db = 10 * math.log(sum / #v + 1e-12, 10)
+    local avg = -120
+    if #hist > 0 then local s = 0; for _, h in ipairs(hist) do s = s + h end; avg = s / #hist end
+    if db > -50 and db - avg >= jump and t - last > 0.06 then
+      local ct = t - 0.005
+      if ct > t0 + 0.01 then out[#out + 1] = pos + (ct - t0) end
+      last = t
+    end
+    hist[#hist + 1] = db
+    if #hist > 3 then table.remove(hist, 1) end
+    t = t + win / sr
+  end
+  reaper.DestroyAudioAccessor(acc)
+  return out
+end
+
+local function spm_notes(item) -- project times of the note starts (MIDI items), each start once
+  local mt = midi_take(item)
+  if not mt then return {} end
+  local _, n = reaper.MIDI_CountEvts(mt)
+  local seen, out = {}, {}
+  for k = 0, n - 1 do
+    local _, _, _, sp = reaper.MIDI_GetNote(mt, k)
+    if not seen[sp] then seen[sp] = true; out[#out + 1] = reaper.MIDI_GetProjTimeFromPPQPos(mt, sp) end
+  end
+  table.sort(out)
+  return out
+end
+
+local function spm_random(s, e, parts)
+  local out = {}
+  for i = 1, parts - 1 do out[#out + 1] = s + math.random() * (e - s) end
+  table.sort(out)
+  return out
+end
+
+function split_modes(whole, mode, times, grid, sens)
+  whole = (tonumber(whole) or 0) == 1
+  mode = math.floor(tonumber(mode) or 1)
+  times = math.max(1, math.floor(tonumber(times) or 2))
+  local gqn = qnt_grid_qn(math.floor(tonumber(grid) or 5))
+  sens = tonumber(sens) or 50
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local shared -- the cuts of the whole passage (Whole: Even, Grid, Random)
+    if whole and (mode == 1 or mode == 2 or mode == 5) then
+      shared = {}
+      if mode == 1 then for i = 1, times - 1 do shared[#shared + 1] = s + (e - s) * i / times end
+      elseif mode == 5 then shared = spm_random(s, e, times)
+      else
+        local q = math.ceil(reaper.TimeMap2_timeToQN(0, s) / gqn - 1e-9) * gqn
+        while true do
+          local t = reaper.TimeMap2_QNToTime(0, q)
+          if t >= e then break end
+          shared[#shared + 1] = t
+          q = q + gqn
+        end
+      end
+    end
+    for i = 1, #its do
+      local item = its[i]
+      local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+      local l = reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')
+      local cuts
+      if shared then cuts = shared
+      elseif mode == 1 then cuts = {}; for k = 1, times - 1 do cuts[#cuts + 1] = p + l * k / times end
+      elseif mode == 5 then cuts = spm_random(p, p + l, times)
+      elseif mode == 2 then -- grid counted from the start of the item
+        cuts = {}
+        local q0 = reaper.TimeMap2_timeToQN(0, p)
+        local k = 1
+        while true do
+          local t = reaper.TimeMap2_QNToTime(0, q0 + k * gqn)
+          if t >= p + l then break end
+          cuts[#cuts + 1] = t
+          k = k + 1
+        end
+      elseif mode == 3 then cuts = spm_transients(item, sens)
+      elseif mode == 4 then cuts = spm_notes(item)
+      end
+      if cuts and #cuts > 0 then spm_cut(item, cuts) end
+    end
+  end
+end

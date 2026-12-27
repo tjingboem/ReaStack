@@ -73,6 +73,9 @@ function sanitize_items()
 end
 
 --FUNC
+-- [ReaStack] for modifiers in other files that make new items (Split with modes)
+function fc_add_new_item(item) table.insert(new_items, item) end
+
 function split(times)
   local items = get_selected_items()
   for i = 1, #items do

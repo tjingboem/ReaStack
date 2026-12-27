@@ -48,6 +48,8 @@ https://forum.cockos.com/showthread.php?t=266975
   ReaCat curve), per Item or over the Whole selection; MIDI notes, audio item lengths.
 - Invert: mirrors the pitches around the middle, a note or the first note, per Item or over the Whole selection; MIDI
   notes, audio take pitch.
+- Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection
+  (the passage of a track); the old spl command stays for Beat Chopper and saved stacks.
 - Stack headers: [item] / [whole] at the left, the name in bold in the middle; smaller slider handles, green for Item
   and red for Whole.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).

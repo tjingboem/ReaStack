@@ -18,6 +18,7 @@ local PARTLY = { -- A/M, with a note on what happens on MIDI items
   ['Take Offset'] = 'Moves the start inside the source (added to what is there). Presets: Flat, Scan forward, Scan back, Random (the seed), or a curve from ReaCat.\nItem: steps over the items of each source file. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the content of the item moves.',
   ['Note length'] = 'Staccato to legato. Presets: Flat (% of the length), Rising, Falling (from Shortest to Longest), Legato (up to the next note), or a curve from ReaCat.\nItem: the course runs over each MIDI item. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes. Audio: the item lengths (always over the selection).',
   ['Invert'] = 'Mirrors the pitches, high becomes low. Presets: Middle (the range stays), Around a note, First note (it stays).\nItem: the axis from each MIDI item. Whole: from all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes. Audio: the take pitch of the items (always over the selection).',
+  ['Split'] = 'Modes: Even (Times parts), Grid, Transients (audio), Notes (MIDI), Random (the seed).\nItem: each item on its own (Grid counted from each item start). Whole: all selected items of a track as one passage (Grid: the project grid).\nRight-click the header to switch.',
   ['Reverse'] = 'On a MIDI item the notes and controllers are mirrored in time.',
   ['Beat Chopper'] = 'On MIDI items its Fade Out lowers the velocities.',
   ['Snare Roll Builder'] = 'On MIDI items its Pitch transposes; its small Fade works on audio only.',
@@ -28,7 +29,7 @@ local TESTED = { -- the factory modifiers checked on MIDI items; user modifiers 
   ['Invert Selection']=1, ['Mute']=1, ['Nudge (Beats)']=1, ['Nudge (Seconds)']=1, ['Pattern Selection']=1, ['Repeat']=1,
   ['Select All']=1, ['Select First']=1, ['Select Last']=1, ['Select Muted Items']=1, ['Select Only At']=1, ['Select Random']=1,
   ['Select at']=1, ['Set Length (Beats)']=1, ['Set Length (Ratio)']=1, ['Set Length (Seconds)']=1, ['Shuffle Items']=1,
-  ['Split']=1, ['Stutter']=1, ['Tag']=1, ['Tension']=1,
+  ['Stutter']=1, ['Tag']=1, ['Tension']=1,
   
 }
 local function trim(s) return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end

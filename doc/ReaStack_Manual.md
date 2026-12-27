@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Split, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Split", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,7 +104,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Split, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
@@ -279,6 +279,22 @@ Note length goes from staccato to legato. On MIDI items it changes the length of
 - **Whole selection** (W, dark red): it runs once over all selected items of a track, from the first note to the last.
 - Audio items always follow it over their track's selection.
 
+## Split
+
+Split cuts items into pieces. The pieces are new items that the next modifiers work on.
+
+| Mode | Per Item | Whole selection |
+|---|---|---|
+| Even | Each item into Times equal parts (1 to 16), as before. | The passage of each track (first start to last end) into Times equal parts; the cuts fall where they fall, also inside items. |
+| Grid | On the grid, counted from the start of each item. | On the grid lines of the project. |
+| Transients | Audio: where a sound starts. Sensitivity (0 to 100%) sets how small a rise counts as a start. | The same. |
+| Notes | MIDI: before each note; the notes of a chord count as one start. | The same. |
+| Random | Each item into Times parts at random places, from the seed. | The passage into Times parts at random places. |
+
+- Grid offers the project grid, 1/2, 1/4, 1/8, 1/16, 1/32 and the triplets 1/4T, 1/8T, 1/16T.
+- Random can make very short pieces; a new seed gives other places.
+- Beat Chopper and saved stacks with the old Split still work as before.
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -336,7 +352,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Delete (A/M) | Deletes the selected items. |
 | Delete At (A/M) | Deletes the item at the index (1 = the first item). |
 | Repeat (A/M) | Copies the selection after itself, up to 31 times. |
-| Split (A/M) | Splits each item into equal parts, 1 to 16. |
+| Split (A/M) | Cuts items into pieces: Even, Grid, Transients, Notes, Random, per Item or over the Whole selection (chapter "Split"). |
 | Stutter (A/M) | Cuts each item into 1 to 20 equal parts that all play its beginning. |
 
 ### Time
