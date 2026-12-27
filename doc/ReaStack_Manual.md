@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Split, Crossfade, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Random pitch", "Split", "Crossfade", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Crossfade, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Random pitch", "Octave scatter", "Split", "Crossfade", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,7 +104,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Split, Crossfade, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Crossfade, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
@@ -190,6 +190,27 @@ Random pitch gives each note (MIDI) or each item (audio) a random pitch within t
 - Audio items always follow the course over their track's selection.
 
 With Even, I and W give the same result.
+
+## Octave scatter
+
+Octave scatter lets notes (MIDI) or items (audio) jump up or down by whole octaves at random. The note names stay, so a melody keeps its notes but spreads over the registers. The same seed gives the same jumps again; New gives other ones.
+
+- **Chance** (0 to 100%): how many notes jump.
+- **Octaves**: 1 octave, up to 2, or up to 3.
+- **Direction**: Up and down, Up only, Down only.
+- **Chords together** (on): notes that start at the same time jump together, so a chord keeps its shape.
+- A note that would go above 127 or below 0 jumps the other way.
+
+| Preset | The chance over the passage |
+|---|---|
+| Even | The full Chance everywhere. |
+| Rising | From no jumps at the start to the full Chance at the end. |
+| Falling | From the full Chance to no jumps. |
+| Curve | A curve from ReaCat times the Chance. |
+
+- **Per Item** (I, dark green): the course runs over each MIDI item.
+- **Whole selection** (W, dark red): the course runs once over all selected items of a track.
+- Audio: the take pitch moves by 12 semitones per octave. Audio items always follow the course over their track's selection.
 
 ## Humanize
 
@@ -383,6 +404,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Modifier | What it does |
 |---|---|
 | Invert (A/M) | Mirrors the pitches around the middle, a note or the first note, per Item or over the Whole selection (chapter "Invert"). |
+| Octave scatter (A/M) | Notes or items jump whole octaves at random (Chance, up to 3 octaves, up and down or one way), with presets and curves, per Item or over the Whole selection (chapter "Octave scatter"). |
 | Random pitch (A/M) | A random pitch for each note or item within the Range, up and down or one way, with presets and curves, per Item or over the Whole selection (chapter "Random pitch"). |
 | Transpose (A/M) | Pitch with presets (Flat, Ramp up, Ramp down) and curves, per Item or over the Whole selection (chapter "Transpose"). |
 

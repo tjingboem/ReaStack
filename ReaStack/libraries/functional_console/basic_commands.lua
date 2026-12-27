@@ -2062,3 +2062,77 @@ function random_pitch(whole, preset, range, dir, snap, chords, curve)
     end
   end
 end
+
+-- [ReaStack] Octave scatter (27 Dec 2026): notes (MIDI) or items (audio) jump up or down by whole octaves at random, so the
+-- pitch class stays. Chance: how many jump (0-100%). Octaves: the largest jump (1-3). Direction: 1 up and down, 2 up only,
+-- 3 down only. Presets: 1 Even, 2 Rising (from no jumps to the full Chance), 3 Falling, 4 Curve (the curve times the Chance).
+-- Item: the course runs over each MIDI item. Whole: over all selected items of a track. Audio items always follow the
+-- course over their track's selection (the take pitch, 12 per octave). Chords: notes that start together jump together.
+-- A note that would leave 0-127 goes the other way. Two draws per event always: the same seed, the same jumps.
+-- Command: osc <whole 0|1> <preset> <chance %> <octaves> <direction> <chords 0|1> <curve>
+function octave_scatter(whole, preset, chance, octs, dir, chords, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  chance = math.max(0, math.min(100, tonumber(chance) or 50)) / 100
+  octs = math.max(1, math.min(3, math.floor(tonumber(octs) or 1)))
+  dir = math.floor(tonumber(dir) or 1)
+  chords = (tonumber(chords) or 1) == 1
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or chance <= 0 then return end
+  local function amt(x) return math.max(0, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local function jump(x) -- octaves to move (0 = stays)
+    local r1, r2 = math.random(), math.random()
+    if r1 >= chance * amt(x) then return 0 end
+    local up
+    if dir == 2 then up = true elseif dir == 3 then up = false else up = r2 < 0.5 end
+    local size = (dir == 1) and math.floor((r2 < 0.5 and r2 * 2 or (r2 - 0.5) * 2) * octs) + 1 or math.floor(r2 * octs) + 1
+    size = math.min(size, octs)
+    return up and size or -size
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local audio = {}
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then
+        local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local l = math.max(reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), 1e-9)
+        local _, n = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, n - 1 do
+          local _, _, _, sp, _, _, pitch = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, sp = sp, p = pitch }
+        end
+        table.sort(notes, function(a, b) if a.sp ~= b.sp then return a.sp < b.sp end return a.p < b.p end)
+        local last_sp, last_j
+        for _, nt in ipairs(notes) do
+          local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, nt.sp)
+          local x = whole and (t - s) / span or (t - p) / l
+          local j
+          if chords and last_sp == nt.sp then j = last_j else j = jump(x) end
+          last_sp, last_j = nt.sp, j
+          local np = nt.p + 12 * j
+          if np > 127 or np < 0 then np = nt.p - 12 * j end -- out of range: the other way
+          while np > 127 do np = np - 12 end
+          while np < 0 do np = np + 12 end
+          reaper.MIDI_SetNote(mt, nt.k, nil, nil, nil, nil, nil, np, nil, true)
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        audio[#audio + 1] = it
+      end
+    end
+    for _, it in ipairs(audio) do
+      local tk = reaper.GetActiveTake(it)
+      local j = jump((reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - s) / span)
+      if j ~= 0 then reaper.SetMediaItemTakeInfo_Value(tk, 'D_PITCH', reaper.GetMediaItemTakeInfo_Value(tk, 'D_PITCH') + 12 * j) end
+    end
+  end
+end

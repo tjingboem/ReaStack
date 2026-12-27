@@ -146,7 +146,7 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
-  if ct.type == 'crossfade' or ct.type == 'randpitch' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1122,6 +1122,71 @@ function RandPitchCtl.draw(c)
   rv, ct.snap = reaper.ImGui_Checkbox(ctx, 'Audio: whole semitones', ct.snap ~= false)
   changed = changed or rv
   reaper.ImGui_TextDisabled(ctx, 'New seed: other pitches')
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Octave scatter (27 Dec 2026): Even, Rising, Falling, Curve (the Chance over the passage); Chance, Octaves,
+-- Direction, Chords together; per Item or Whole. Command "osc", octave_scatter() in basic_commands.lua.
+OctScatterCtl = {}
+
+function OctScatterCtl.new_control()
+  return { type = 'octscatter', label = 'Octave scatter', iw = true, whole = false, preset = 1, chance = 50, octs = 1, dir = 1, chords = true, curve = nil, curve_name = nil }
+end
+
+function OctScatterCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(OctScatterCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function OctScatterCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %d %d %d %d %s', c.cmd or 'osc', ct.whole and 1 or 0, num(ct.preset, 1), math.floor(num(ct.chance, 50)),
+    math.floor(num(ct.octs, 1)), num(ct.dir, 1), (ct.chords == false) and 0 or 1, curve)
+end
+
+function OctScatterCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Even', 'Rising', 'Falling', 'Curve' }
+  local dirs = { 'Up and down', 'Up only', 'Down only' }
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #names do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local ch = math.floor(num(ct.chance, 50))
+  rv, ch = reaper.ImGui_SliderInt(ctx, 'Chance (%)', ch, 0, 100, '%d%%')
+  if rv then ct.chance = ch; changed = true end
+  local onames = { '1 octave', 'Up to 2 octaves', 'Up to 3 octaves' }
+  local o = math.max(1, math.min(3, math.floor(num(ct.octs, 1))))
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Octaves', onames[o]) then -- a combo: a slider of 1 to 3 gets a very wide handle
+    for i = 1, 3 do
+      if reaper.ImGui_Selectable(ctx, onames[i], i == o) then ct.octs = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Direction', dirs[num(ct.dir, 1)] or dirs[1]) then
+    for i = 1, #dirs do
+      if reaper.ImGui_Selectable(ctx, dirs[i], i == num(ct.dir, 1)) then ct.dir = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  rv, ct.chords = reaper.ImGui_Checkbox(ctx, 'Chords together', ct.chords ~= false)
+  changed = changed or rv
+  reaper.ImGui_TextDisabled(ctx, 'Whole octaves: the note names stay')
   if curve_row(ct, 4) then changed = true end
   return changed
 end

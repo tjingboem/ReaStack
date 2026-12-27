@@ -76,6 +76,7 @@ local grammar_table = {
   ["spm"] = {func = split_modes, args = {"num", "num", "num", "num", "num"}}, -- [ReaStack] Split with modes, Item / Whole
   ["xfd"] = {func = crossfade_shape, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Crossfade, Item / Whole
   ["prn"] = {func = random_pitch, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Random pitch, Item / Whole
+  ["osc"] = {func = octave_scatter, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Octave scatter, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},
