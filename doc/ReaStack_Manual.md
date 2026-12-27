@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,7 +104,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green; a Volume over the Whole selection is dark red and says [whole]. Right-click the header to switch between Per Item and Whole selection.
 
@@ -175,6 +175,24 @@ Per Item the preset runs over each MIDI item, so every item gets tighter or loos
 
 Humanize works with the stack: put it after Split or Stutter to loosen the pieces, and follow it with Fix Overlaps when moved items overlap.
 
+## Quantize
+
+Quantize moves events towards the nearest grid line. It is the counterpart of Humanize and moves the same things: the notes of MIDI items (they keep their length) and the audio items themselves (their start, or their snap offset when they have one). Added per Item (I, dark green) or over the Whole selection (W, dark red).
+
+- **Grid**: the project grid, or 1/2, 1/4, 1/8, 1/16, 1/32, 1/4T, 1/8T, 1/16T. The grid follows the tempo map.
+- **Strength** (0 to 100%): how far the events go. 100% puts them on the grid, 50% halfway.
+
+| Preset | What it does |
+|---|---|
+| Even | The full strength everywhere. |
+| Rising | From free to the full strength: loose at the start, on the grid at the end. |
+| Falling | From on the grid to free. |
+| Curve | A curve from ReaCat times the strength: low = free, high = on the grid. |
+
+Per Item the preset runs over each MIDI item; over the Whole selection once over all selected items of a track. Audio items always follow the preset over their track's selection.
+
+In a stack, Humanize followed by Quantize at 50% gives a looseness that still leans on the grid; Quantize followed by Humanize starts from a clean grid.
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -242,6 +260,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Fix Overlaps (Extend) (A/M) | Lengthens each item up to the next one; the last up to the end of the selection. |
 | Humanize (A/M) | Random timing and level, following the seed, with presets and curves, per Item or over the Whole selection (chapter "Humanize"). |
 | Nudge (Beats), Nudge (Seconds) (A/M) | Moves the items later or earlier. |
+| Quantize (A/M) | Towards the grid by Strength, with presets and curves, per Item or over the Whole selection (chapter "Quantize"). |
 | Reverse (A/M) | Reverses the items. On MIDI items the notes and controllers are mirrored in time. |
 | Set Length (Beats), (Ratio), (Seconds) (A/M) | Sets the length of each item: in beats, as a part of its length, or in seconds. |
 | Shuffle Items (A/M) | Puts the items in a random order; Fix Overlaps on by default. |

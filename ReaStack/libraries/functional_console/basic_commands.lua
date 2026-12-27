@@ -1378,3 +1378,76 @@ function normalize_shape(whole, preset, db)
     end
   end
 end
+
+-- [ReaStack] Quantize (27 Dec 2026): moves events towards the nearest grid line, by Strength %. The events are the same as in
+-- Humanize: the notes of MIDI items (they keep their length) and the audio items themselves (their start, or snap offset).
+-- Presets: 1 Even, 2 Rising (from free to the full strength), 3 Falling, 4 Curve (from ReaCat: the curve times the strength).
+-- Item: the course runs over each MIDI item. Whole: over all selected items of a track. Audio items always follow the course
+-- over their track's selection. Grid: 1 the project grid, 2 1/2, 3 1/4, 4 1/8, 5 1/16, 6 1/32, 7 1/4T, 8 1/8T, 9 1/16T.
+-- Command: qnt <whole 0|1> <preset> <grid> <strength %> <curve>
+local QNT_GRID_QN = { nil, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6 }
+
+local function qnt_grid_qn(g)
+  if g == 1 or not QNT_GRID_QN[g] then
+    local _, div = reaper.GetSetProjectGrid(0, false)
+    if div and div > 0 then return div * 4 end
+    return 1
+  end
+  return QNT_GRID_QN[g]
+end
+
+local function qnt_target(t, gqn) -- the nearest grid line to project time t
+  local qn = reaper.TimeMap2_timeToQN(0, t)
+  return reaper.TimeMap2_QNToTime(0, math.floor(qn / gqn + 0.5) * gqn)
+end
+
+local function qnt_notes(take, item, fn_amt, gqn)
+  local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+  local ppq0 = reaper.MIDI_GetPPQPosFromProjTime(take, p)
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = 0, n - 1 do
+    local _, _, _, sp, ep = reaper.MIDI_GetNote(take, k)
+    local t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp)
+    local a = math.max(0, math.min(1, fn_amt(t) or 0))
+    if a > 0 then
+      local nt = t + (qnt_target(t, gqn) - t) * a
+      local nsp = math.max(ppq0, math.floor(reaper.MIDI_GetPPQPosFromProjTime(take, nt) + 0.5))
+      reaper.MIDI_SetNote(take, k, nil, nil, nsp, nsp + (ep - sp), nil, nil, nil, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function quantize_shape(whole, preset, grid, strength, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  local gqn = qnt_grid_qn(math.floor(tonumber(grid) or 1))
+  local st = math.max(0, math.min(100, tonumber(strength) or 100)) / 100
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or st <= 0 then return end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local function whole_amt(t) return st * fn((t - s) / span) end
+    for i = 1, #its do
+      local item = its[i]
+      local p = reaper.GetMediaItemInfo_Value(item, 'D_POSITION')
+      local l = math.max(reaper.GetMediaItemInfo_Value(item, 'D_LENGTH'), 1e-9)
+      local mt = midi_take(item)
+      if mt then
+        if whole then qnt_notes(mt, item, whole_amt, gqn)
+        else qnt_notes(mt, item, function(t) return st * fn((t - p) / l) end, gqn) end
+      else
+        local so = reaper.GetMediaItemInfo_Value(item, 'D_SNAPOFFSET')
+        local t = p + so
+        local a = math.max(0, math.min(1, whole_amt(p)))
+        if a > 0 then reaper.SetMediaItemInfo_Value(item, 'D_POSITION', math.max(0, t + (qnt_target(t, gqn) - t) * a - so)) end
+      end
+    end
+  end
+end

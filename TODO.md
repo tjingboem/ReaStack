@@ -136,4 +136,5 @@ the non-destructive route. Which actions are better as an automation item (non-d
    27 Dec: Humanize BUILT (HumanizeCtl in volume.lua, humanize_shape / command hum; Time group); engine tested by script (seed repeat, Rising/Falling/Curve, Item vs Whole), screenshot; his test pending. Timing as % of a beat at the local tempo (his wish), tested with a tempo change.
    27 Dec: Pan BUILT (PanCtl in volume.lua, pan_shape / command pns; Level group); tested by script (left/right levels measured on a tone, CC10 values, seed repeat, two Pans add up), screenshot. I and W buttons the same width.
    27 Dec: Normalize BUILT (NormalizeCtl, normalize_shape / command nrm; Level group; measurements cached per source/offset/length/rate); tested by script (peaks measured, Whole keeps differences, RMS, Volume on top), screenshot.
+   27 Dec: Quantize BUILT (QuantizeCtl, quantize_shape / command qnt; Time group); tested by script (100%/50%, Rising Item/Whole, 1/8T, project grid, Humanize then Quantize back on the grid, lengths kept), screenshot.
 8. Michaela entry: michaela_tools.txt + Michaela.md rows written 27 Dec.

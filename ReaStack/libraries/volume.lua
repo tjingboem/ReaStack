@@ -146,6 +146,17 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'quantize' then -- the strength over the passage
+    local p, st = num(ct.preset, 1), math.max(0, math.min(100, num(ct.strength, 100))) / 100
+    if p == 1 then return function() return st end end
+    if p == 2 then return function(x) return st * x end end
+    if p == 3 then return function(x) return st * (1 - x) end end
+    if p == 4 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return st * v[#v] end
+      return st * (v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
+    return nil
+  end
   if ct.type == 'pan' then -- bottom = left, top = right
     local p, wd = num(ct.preset, 1), math.max(0, math.min(100, num(ct.width, 100))) / 100
     local function w(v) return 0.5 + (v - 0.5) * wd end
@@ -563,5 +574,60 @@ function NormalizeCtl.draw(c)
   changed = changed or rv
   reaper.ImGui_TextDisabled(ctx, ct.whole and 'All items of a track as one: the levels between them stay'
                                           or 'Each item on its own')
+  return changed
+end
+
+-- [ReaStack] Quantize (27 Dec 2026): towards the grid by Strength; presets Even, Rising, Falling, Curve (curve x strength);
+-- per Item or Whole (command "qnt", quantize_shape() in basic_commands.lua). The same events as Humanize.
+QuantizeCtl = {}
+local Q_NAMES = { 'Even', 'Rising', 'Falling', 'Curve' }
+local Q_GRIDS = { 'Project grid', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4T', '1/8T', '1/16T' }
+
+function QuantizeCtl.new_control()
+  return { type = 'quantize', label = 'Quantize', iw = true, whole = false, preset = 1, grid = 5, strength = 100, curve = nil, curve_name = nil }
+end
+
+function QuantizeCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(QuantizeCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function QuantizeCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %d %s %s', c.cmd or 'qnt', ct.whole and 1 or 0, num(ct.preset, 1), num(ct.grid, 5),
+    string.format('%.3f', num(ct.strength, 100)), curve)
+end
+
+function QuantizeCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or Q_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #Q_NAMES do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  ct.grid = num(ct.grid, 5)
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Grid', Q_GRIDS[ct.grid] or '1/16') then
+    for i = 1, #Q_GRIDS do
+      if reaper.ImGui_Selectable(ctx, Q_GRIDS[i], i == ct.grid) then
+        if ct.grid ~= i then ct.grid = i; changed = true end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  rv, ct.strength = reaper.ImGui_SliderDouble(ctx, 'Strength', num(ct.strength, 100), 0, 100, '%.0f%%')
+  changed = changed or rv
+  if curve_row(ct, 4) then changed = true end
   return changed
 end
