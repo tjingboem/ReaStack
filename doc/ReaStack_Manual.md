@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,7 +104,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
@@ -374,6 +374,30 @@ Crossfade lets audio items that follow each other on a track fade into each othe
 
 MIDI items are left alone (A). Split followed by Shuffle Items and Crossfade gives a reordered passage without clicks.
 
+## Random source
+
+Random source gives audio items a sound file from a folder: the items keep their place and length, the sound inside changes. The same seed gives the same files again; New gives other ones. After Split, every piece can become another sound.
+
+- **Folder...**: choose the folder. The line under it shows how many sound files it holds (wav, aif, flac, mp3, ogg, opus, wv); hover for the full path. A new Random source starts with the folder chosen last.
+- **Subfolders**: also the files in the folders inside it (four levels deep).
+- **Scan again**: after you have added or removed files.
+
+| Order | Which file comes |
+|---|---|
+| Random | Each item any file; a file can come twice in a row. |
+| Shuffle (each once) | Every file once before one comes again. |
+| In order (by name) | The files by name, from the first item on; after the last file the first comes again. |
+
+| Start | Where the item starts in the new file |
+|---|---|
+| Keep the offset | The offset the item had (when the new file is shorter, it counts round from the beginning). |
+| Beginning of the file | Every item starts at the beginning. |
+| Random place | A random place where the item still fits. |
+
+- **Per Item** (I, dark green): each item its own file.
+- **Whole selection** (W, dark red): one file per track, played through the items as one passage: each item plays the part of the file at its distance from the first item. The Start applies to the first item.
+- MIDI items are left alone (A).
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -483,6 +507,7 @@ Ready-made stacks of their own, each with a few sliders, and the modifiers that 
 | Beat Chopper (A/M) | Splits into sixteenths, shuffles, and picks some for stutters, tuplets and an octave up; with a fade out and an extra shuffle. On MIDI items its fade lowers the velocities. |
 | Delay Builder (A/M) | Repeats the item as delay taps: time, number of taps, feedback (dB per tap), pitch per tap, and Pogo to bend the timing. On MIDI items its pitch transposes. |
 | Color (A/M) | Gives the selected items colours from a random gradient. |
+| Random source (A) | Gives audio items a sound file from a folder (Random, Shuffle, In order; Start keep, beginning or random), per Item or one file over the Whole selection (chapter "Random source"). |
 | Snare Roll Builder (A/M) | Builds a roll from the item: repeats, swing, pitch and tension, with a small fade. On MIDI items its pitch transposes; the small fade works on audio only. |
 
 ## The Builder

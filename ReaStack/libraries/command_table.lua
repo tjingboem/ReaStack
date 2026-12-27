@@ -111,6 +111,8 @@ function build_command(tb)
         table.insert(t, OctScatterCtl.build(c))
       elseif ctype == 'thinout' then
         table.insert(t, ThinOutCtl.build(c))
+      elseif ctype == 'randsource' then
+        table.insert(t, RandSourceCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -165,6 +167,8 @@ function reset_command(cmd)
         OctScatterCtl.reset(c.control)
       elseif c.control.type == 'thinout' then
         ThinOutCtl.reset(c.control)
+      elseif c.control.type == 'randsource' then
+        RandSourceCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -212,6 +216,8 @@ function draw_gui_from_command(c)
     rv = OctScatterCtl.draw(c)
   elseif ctype == 'thinout' then
     rv = ThinOutCtl.draw(c)
+  elseif ctype == 'randsource' then
+    rv = RandSourceCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)

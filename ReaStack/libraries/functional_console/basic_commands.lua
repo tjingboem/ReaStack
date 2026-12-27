@@ -2203,3 +2203,134 @@ function thin_out(whole, preset, chance, keep, chords, curve)
     end
   end
 end
+
+-- [ReaStack] Random source (27 Dec 2026): audio items get a sound file from a folder, the same again with the same seed.
+-- Order: 1 Random (each draw from all files), 2 Shuffle (every file once before one comes again), 3 In order (by name).
+-- Start in the new file: 1 Keep (the take offset the item had, wrapped to the file), 2 Beginning, 3 Random.
+-- Item: each item its own file. Whole: one file for all selected items of a track, read as one passage: each item plays
+-- the part of the file at its distance from the first item (the Start applies to the first item).
+-- The folder is passed as hex (paths have spaces); Subfolders 1 also takes the files in folders inside it.
+-- MIDI items are left alone. Command: rsrc <whole 0|1> <order> <start> <subfolders 0|1> <folder hex>
+local RSRC_EXT = { wav = true, aif = true, aiff = true, flac = true, mp3 = true, ogg = true, opus = true, wv = true }
+local rsrc_cache = {}
+
+local function rsrc_unhex(h)
+  if type(h) ~= 'string' or h == 'n' then return nil end
+  return (h:gsub('%x%x', function(x) return string.char(tonumber(x, 16)) end))
+end
+
+function rsrc_list(dir, sub) -- sorted list of sound files (cached per folder; a new scan when asked)
+  local key = dir .. '|' .. tostring(sub)
+  if rsrc_cache[key] then return rsrc_cache[key] end
+  local out = {}
+  local function scan(d, depth)
+    reaper.EnumerateFiles(d, -1)
+    local i = 0
+    while true do
+      local f = reaper.EnumerateFiles(d, i)
+      if not f then break end
+      local ext = f:match('%.([%w]+)$')
+      if ext and RSRC_EXT[ext:lower()] then out[#out + 1] = d .. '/' .. f end
+      i = i + 1
+    end
+    if sub and depth < 4 then
+      reaper.EnumerateSubdirectories(d, -1)
+      local j = 0
+      while true do
+        local s = reaper.EnumerateSubdirectories(d, j)
+        if not s then break end
+        if s:sub(1, 1) ~= '.' then scan(d .. '/' .. s, depth + 1) end
+        j = j + 1
+      end
+    end
+  end
+  scan(dir:gsub('[/\\]+$', ''), 0)
+  table.sort(out, function(a, b) return a:lower() < b:lower() end)
+  rsrc_cache[key] = out
+  return out
+end
+
+function rsrc_forget() rsrc_cache = {} end
+
+local function rsrc_set(take, path)
+  local src = reaper.PCM_Source_CreateFromFile(path)
+  if not src then return nil end
+  local len = reaper.GetMediaSourceLength(src)
+  if not len or len <= 0 then reaper.PCM_Source_Destroy(src); return nil end
+  local old = reaper.GetMediaItemTake_Source(take)
+  reaper.SetMediaItemTake_Source(take, src)
+  if old then reaper.PCM_Source_Destroy(old) end -- REAPER does not destroy the old source itself
+  reaper.GetSetMediaItemTakeInfo_String(take, 'P_NAME', path:match('([^/\\]+)$') or path, true)
+  return len
+end
+
+function random_source(whole, order, start, sub, folder)
+  whole = (tonumber(whole) or 0) == 1
+  order = math.floor(tonumber(order) or 1)
+  start = math.floor(tonumber(start) or 1)
+  local dir = rsrc_unhex(folder)
+  if not dir or dir == '' then return end
+  local files = rsrc_list(dir, (tonumber(sub) or 0) == 1)
+  if #files == 0 then return end
+  local deck, pos_in_order = {}, 0
+  local function next_file()
+    if order == 3 then pos_in_order = pos_in_order % #files + 1; return files[pos_in_order] end
+    if order == 2 then
+      if #deck == 0 then
+        for i = 1, #files do deck[i] = files[i] end
+        for i = #deck, 2, -1 do local j = math.random(i); deck[i], deck[j] = deck[j], deck[i] end
+      end
+      return table.remove(deck)
+    end
+    return files[math.random(#files)]
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order_t, by = vol_items_by_track(items)
+  for _, tr in ipairs(order_t) do
+    local its = {}
+    for _, it in ipairs(by[tr]) do
+      local tk = reaper.GetActiveTake(it)
+      if tk and not reaper.TakeIsMIDI(tk) then its[#its + 1] = it end
+    end
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    if #its > 0 then
+      local function offset_for(tk, len, ilen, old)
+        local r = math.random() -- always one draw: the same seed, the same files
+        if start == 2 then return 0 end
+        if start == 3 then return r * math.max(0, len - ilen) end
+        return old % len
+      end
+      if whole then
+        local path = next_file()
+        local s = reaper.GetMediaItemInfo_Value(its[1], 'D_POSITION')
+        local base
+        for _, it in ipairs(its) do
+          local tk = reaper.GetActiveTake(it)
+          local rate = reaper.GetMediaItemTakeInfo_Value(tk, 'D_PLAYRATE'); if rate <= 0 then rate = 1 end
+          local old = reaper.GetMediaItemTakeInfo_Value(tk, 'D_STARTOFFS')
+          local len = rsrc_set(tk, path)
+          if len then
+            if not base then
+              local _, e = vol_span(its)
+              base = offset_for(tk, len, (e - s) * rate, old)
+            end
+            local o = base + (reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - s) * rate
+            reaper.SetMediaItemTakeInfo_Value(tk, 'D_STARTOFFS', o % len)
+          end
+        end
+      else
+        for _, it in ipairs(its) do
+          local tk = reaper.GetActiveTake(it)
+          local rate = reaper.GetMediaItemTakeInfo_Value(tk, 'D_PLAYRATE'); if rate <= 0 then rate = 1 end
+          local old = reaper.GetMediaItemTakeInfo_Value(tk, 'D_STARTOFFS')
+          local len = rsrc_set(tk, next_file())
+          if len then
+            reaper.SetMediaItemTakeInfo_Value(tk, 'D_STARTOFFS', offset_for(tk, len, reaper.GetMediaItemInfo_Value(it, 'D_LENGTH') * rate, old))
+          end
+        end
+      end
+    end
+  end
+  reaper.Main_OnCommand(40047, 0) -- Peaks: Build any missing peaks
+end

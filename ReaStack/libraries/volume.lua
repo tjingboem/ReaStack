@@ -1243,3 +1243,82 @@ function ThinOutCtl.draw(c)
   if curve_row(ct, 4) then changed = true end
   return changed
 end
+
+-- [ReaStack] Random source (27 Dec 2026): a folder of sound files; Order (Random, Shuffle, In order), Start (Keep,
+-- Beginning, Random), Subfolders; per Item (each item a file) or Whole (one file per track, read as one passage).
+-- Command "rsrc", random_source() in basic_commands.lua; the folder goes as hex (paths have spaces).
+RandSourceCtl = {}
+
+function RandSourceCtl.new_control()
+  return { type = 'randsource', label = 'Random source', iw = true, whole = false, order = 1, start = 1, sub = false, folder = '' }
+end
+
+function RandSourceCtl.reset(ct)
+  local whole, folder = ct.whole, ct.folder
+  for k, v in pairs(RandSourceCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.folder = whole, folder -- the folder stays: Reset is for the settings
+end
+
+local function rs_hex(s) return (s:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)) end
+
+function RandSourceCtl.build(c)
+  local ct = c.control
+  local f = (type(ct.folder) == 'string' and ct.folder ~= '') and rs_hex(ct.folder) or 'n'
+  return string.format('%s %d %d %d %d %s', c.cmd or 'rsrc', ct.whole and 1 or 0, num(ct.order, 1), num(ct.start, 1), ct.sub and 1 or 0, f)
+end
+
+local function rs_pick_folder(cur)
+  if reaper.JS_Dialog_BrowseForFolder then
+    local r, d = reaper.JS_Dialog_BrowseForFolder('Random source: a folder of sound files', cur ~= '' and cur or reaper.GetProjectPath(''))
+    if r == 1 and d and d ~= '' then return d end
+    return nil
+  end
+  local r, f = reaper.GetUserFileNameForRead(cur, 'Random source: pick any file in the folder', '')
+  if r and f then return f:match('^(.*)[/\\]') end
+end
+
+function RandSourceCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  if not ct.folder or ct.folder == '' then -- a new card starts with the folder chosen last
+    local last = reaper.GetExtState('ReaStack', 'random_source_folder')
+    if last ~= '' then ct.folder = last; changed = true end
+  end
+  if reaper.ImGui_Button(ctx, 'Folder...') then
+    local d = rs_pick_folder(ct.folder or '')
+    if d then
+      ct.folder = d; if rsrc_forget then rsrc_forget() end; changed = true
+      reaper.SetExtState('ReaStack', 'random_source_folder', d, true)
+    end
+  end
+  reaper.ImGui_SameLine(ctx)
+  if reaper.ImGui_Button(ctx, 'Scan again') then if rsrc_forget then rsrc_forget() end; changed = true end
+  reaper.ImGui_SameLine(ctx)
+  rv, ct.sub = reaper.ImGui_Checkbox(ctx, 'Subfolders', ct.sub == true)
+  changed = changed or rv
+  if ct.folder and ct.folder ~= '' then
+    local n = rsrc_list and #rsrc_list(ct.folder, ct.sub == true) or 0
+    reaper.ImGui_TextDisabled(ctx, (ct.folder:match('([^/\\]+)[/\\]*$') or ct.folder) .. ': ' .. n .. ' sound files')
+    if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, ct.folder) end
+  else
+    reaper.ImGui_TextDisabled(ctx, 'Choose a folder of sound files')
+  end
+  local orders = { 'Random', 'Shuffle (each once)', 'In order (by name)' }
+  local starts = { 'Keep the offset', 'Beginning of the file', 'Random place' }
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Order', orders[num(ct.order, 1)] or orders[1]) then
+    for i = 1, #orders do
+      if reaper.ImGui_Selectable(ctx, orders[i], i == num(ct.order, 1)) then ct.order = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Start', starts[num(ct.start, 1)] or starts[1]) then
+    for i = 1, #starts do
+      if reaper.ImGui_Selectable(ctx, starts[i], i == num(ct.start, 1)) then ct.start = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  reaper.ImGui_TextDisabled(ctx, ct.whole and 'One file per track, played through the items' or 'Each item its own file')
+  return changed
+end

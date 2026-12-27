@@ -78,6 +78,7 @@ local grammar_table = {
   ["prn"] = {func = random_pitch, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Random pitch, Item / Whole
   ["osc"] = {func = octave_scatter, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Octave scatter, Item / Whole
   ["thn"] = {func = thin_out, args = {"num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Thin out, Item / Whole
+  ["rsrc"] = {func = random_source, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Random source, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},

@@ -52,6 +52,8 @@ https://forum.cockos.com/showthread.php?t=266975
   audio in semitones or cents; presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Thin out: deletes notes or items by Chance (Keep first, Chords together); presets Even, Rising, Falling and ReaCat
   curves; per Item or over the Whole selection.
+- Random source (audio): a sound file from a folder per item (Random, Shuffle, In order; Start keep, beginning,
+  random; Subfolders), or one file per track played through the items (Whole).
 - Octave scatter: notes or items jump whole octaves at random (Chance, up to 3 octaves, direction), chords together;
   presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection
