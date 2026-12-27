@@ -146,6 +146,17 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'takeoffset' then -- the offset over the items (0 at the bottom, Range at the top)
+    local p = num(ct.preset, 1)
+    if p == 2 then return function(x) return x end end
+    if p == 3 then return function(x) return 1 - x end end
+    if p == 4 then return function(x) local k = math.floor(x * 12 - 1e-9); return (math.sin(k * 12.9898) * 43758.5453) % 1 end end
+    if p == 5 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return v[#v] end
+      return v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i) end end end
+    return nil
+  end
   if ct.type == 'timewarp' then -- the speed over the passage (high = fast), around the middle by Strength
     local p, st = num(ct.preset, 1), math.max(0, math.min(100, num(ct.strength, 100))) / 100
     local function w(v) return 0.5 + (v - 0.5) * st end
@@ -755,5 +766,56 @@ function TimewarpCtl.draw(c)
   changed = changed or rv
   reaper.ImGui_TextDisabled(ctx, ct.whole and 'The items move; the first and last stay' or 'The notes inside each MIDI item move; the first and last stay')
   if curve_row(ct, 3) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Take Offset (27 Dec 2026): Flat, Scan forward, Scan back, Random, Curve; per Item (each source on its own) or
+-- Whole (command "tof", takeoffset_shape() in basic_commands.lua)
+TakeOffsetCtl = {}
+local O_NAMES = { 'Flat', 'Scan forward', 'Scan back', 'Random', 'Curve' }
+
+function TakeOffsetCtl.new_control()
+  return { type = 'takeoffset', label = 'Take Offset', iw = true, whole = false, preset = 1, ofs = 0, range = 1, curve = nil, curve_name = nil }
+end
+
+function TakeOffsetCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(TakeOffsetCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function TakeOffsetCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %s %s', c.cmd or 'tof', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.4f', num(ct.ofs, 0)), string.format('%.4f', num(ct.range, 1)), curve)
+end
+
+function TakeOffsetCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local function name(i) return (i == 5 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or O_NAMES[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Flat') then
+    for i = 1, #O_NAMES do
+      if i ~= 5 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if ct.preset == 1 then
+    rv, ct.ofs = reaper.ImGui_SliderDouble(ctx, 'Offset (s)', num(ct.ofs, 0), -2, 2, '%.3f')
+  else
+    rv, ct.range = reaper.ImGui_SliderDouble(ctx, 'Range (s)', num(ct.range, 1), 0, 10, '%.3f')
+    if ct.preset ~= 4 then
+      reaper.ImGui_TextDisabled(ctx, ct.whole and 'Steps over all selected items of a track' or 'Steps over the items of each source file')
+    end
+  end
+  changed = changed or rv
+  if curve_row(ct, 5) then changed = true end
   return changed
 end

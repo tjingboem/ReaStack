@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -104,9 +104,9 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Pan, Normalize).
 
-In the stack, the header of a Volume per Item is dark green; a Volume over the Whole selection is dark red and says [whole]. Right-click the header to switch between Per Item and Whole selection.
+In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
 Two Volumes can be stacked: one per Item and one over the Whole selection. For example a short fade-out on every piece, and the passage as a whole dying away.
 
@@ -229,6 +229,26 @@ Time warp moves events as if the tempo changed over the passage. The first and t
 
 Tension does something related (it pushes the items towards the start or the end); Time warp adds the curve, the notes inside MIDI items, and Item / Whole.
 
+## Take Offset
+
+Take Offset moves the start inside the source: the item stays where it is, but plays a later part of its sound. The offset is added to what is there, so two Take Offsets add up.
+
+| Preset | What it does |
+|---|---|
+| Flat | The same offset for every item (-2 to 2 seconds). |
+| Scan forward | From 0 to the Range: a row of items reads on through the source, the first from its start, the last from the Range. |
+| Scan back | From the Range to 0. |
+| Random | Each item a place of its own between 0 and the Range, from the seed. |
+| Curve | A curve from ReaCat times the Range. |
+
+One item has one offset, so the scans and the curve go in steps from item to item, from the first item to the last.
+
+- **Per Item** (I, dark green): each source file on its own. On a track with pieces of two different samples, the pieces of each sample scan through their own sample.
+- **Whole selection** (W, dark red): all selected items of a track as one row, whatever their source.
+- On MIDI items the content of the item moves.
+
+Split followed by Take Offset (Scan forward) turns one sound into a row of pieces that read on through a longer sample; Stutter followed by Random gives every repeat a different part.
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -302,7 +322,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Shuffle Items (A/M) | Puts the items in a random order; Fix Overlaps on by default. |
 | Swing (A/M) | The off-beats later (50% straight, 66.7% triplet feel), with presets and curves, per Item or over the Whole selection (chapter "Swing"). |
 | Time warp (A/M) | As if the tempo changed: Accelerando, Ritardando or a curve, per Item (notes) or over the Whole selection (items) (chapter "Time warp"). |
-| Take Offset (Seconds) (A/M) | Moves the start inside the source. |
+| Take Offset (A/M) | Moves the start inside the source: Flat, Scan forward, Scan back, Random, Curve, per Item or over the Whole selection (chapter "Take Offset"). |
 | Tension (A/M) | Pushes the items towards the start or the end of the selection (-9.9 to 9.9). Fix Overlaps and Extend Gaps tidy up afterwards. |
 
 ### Selection

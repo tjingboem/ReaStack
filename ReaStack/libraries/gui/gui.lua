@@ -8,11 +8,14 @@ local small_size = math.floor(size*0.8)
 local big_size = math.floor(size*3)
 local small_font = reaper.ImGui_CreateFont('sans-serif', small_size)
 local big_font = reaper.ImGui_CreateFont('Courier New', big_size, reaper.ImGui_FontFlags_Italic())
+local bold_font = reaper.ImGui_CreateFont('sans-serif', size, reaper.ImGui_FontFlags_Bold()) -- [ReaStack] the names in the stack headers
 local listbox_offs = 29
 
 reaper.ImGui_AttachFont(ctx, font)
 reaper.ImGui_AttachFont(ctx, small_font)
 reaper.ImGui_AttachFont(ctx, big_font)
+reaper.ImGui_AttachFont(ctx, bold_font)
+reastack_bold_font = bold_font
 reastack_small_font, reastack_small_size = small_font, small_size -- [ReaStack] for the grey credit in the title bar
 
 FLT_MIN, FLT_MAX = reaper.ImGui_NumericLimits_Float()
@@ -87,7 +90,7 @@ function push_mod_stack_theme()
   reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_FrameBg(),          0x3333338A)
   reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_FrameBgHovered(),   0x39393966)
   reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_FrameBgActive(),    0x4B4B4B6E)
-  reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_GrabMinSize(), 20)
+  reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_GrabMinSize(), 11) -- [ReaStack] a smaller handle (was 20)
 end
 
 function pop_mod_stack_theme()
@@ -200,7 +203,7 @@ function push_theme()
     reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_SliderGrabActive(), 0xE8367DFF)
     reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_DragDropTarget(), 0xFFFF0000)
    
-    reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_GrabMinSize(), 17)
+    reaper.ImGui_PushStyleVar(ctx, reaper.ImGui_StyleVar_GrabMinSize(), 11) -- [ReaStack] a smaller handle (was 17)
 end
 
 function pop_theme()

@@ -377,7 +377,30 @@ function item_modifiers_frame()
           reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderHovered(), 0x7E3333FF)
           reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderActive(), 0x8E3B3BFF)
         end
-        local hr, hb = reaper.ImGui_CollapsingHeader(ctx, mod_label(mod) .. (whole and '  [whole]' or '') .. '##hdr', true) -- [ReaStack] with (A), (M) or (A/M)
+        -- [ReaStack] the header text is drawn by hand (his wish, 27 Dec 2026): [item] or [whole] at the left after the arrow,
+        -- the name with (A), (M) or (A/M) in the middle
+        local hr, hb = reaper.ImGui_CollapsingHeader(ctx, '##hdr', true)
+        do
+          local x1, y1 = reaper.ImGui_GetItemRectMin(ctx)
+          local x2, y2 = reaper.ImGui_GetItemRectMax(ctx)
+          local dl = reaper.ImGui_GetWindowDrawList(ctx)
+          local col = reaper.ImGui_GetColor(ctx, reaper.ImGui_Col_Text())
+          local name = mod_label(mod)
+          local fh = y2 - y1
+          local left = x1 + fh + 2
+          if iw then -- [item] / [whole] in the normal font
+            local tag = whole and '[whole]' or '[item]'
+            local gw, gh = reaper.ImGui_CalcTextSize(ctx, tag)
+            reaper.ImGui_DrawList_AddText(dl, left, y1 + (fh - gh) / 2, col, tag)
+            left = left + gw + 8
+          end
+          if reastack_bold_font then reaper.ImGui_PushFont(ctx, reastack_bold_font) end -- the name in bold
+          local tw, th = reaper.ImGui_CalcTextSize(ctx, name)
+          local right = x2 - 2 * fh - 10 -- keep clear of the order number and the x
+          local nx = math.max(left, math.min((x1 + x2 - tw) / 2, right - tw))
+          reaper.ImGui_DrawList_AddText(dl, nx, y1 + (fh - th) / 2, col, name)
+          if reastack_bold_font then reaper.ImGui_PopFont(ctx) end
+        end
         if whole then reaper.ImGui_PopStyleColor(ctx, 3) end
         if iw and reaper.ImGui_BeginPopupContextItem(ctx, '##iwctx') then
           if reaper.ImGui_MenuItem(ctx, 'Per Item', nil, not whole) then if set_mod_whole(mod, false) then exec = true end end

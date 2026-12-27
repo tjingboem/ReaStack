@@ -15,6 +15,7 @@ local PARTLY = { -- A/M, with a note on what happens on MIDI items
   ['Quantize'] = 'Moves towards the nearest grid line by Strength. Presets: Even, Rising, Falling, or a curve from ReaCat (the curve times the strength).\nItem: the course runs over each MIDI item. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes move (they keep their length). Audio: the items move (always over the selection).',
   ['Swing'] = 'The off-beats later: 50% straight, 66.7% triplet feel, up to 80%. Presets: Even, Rising, Falling, or a curve from ReaCat (the curve times the swing).\nItem: the course runs over each MIDI item. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the notes move (they keep their length). Audio: the items move (always over the selection).',
   ['Time warp'] = 'As if the tempo changed: Accelerando, Ritardando, or a curve from ReaCat (the speed, high = fast). The first and last event stay.\nItem: the notes inside each MIDI item. Whole: the items themselves (MIDI and audio).\nRight-click the header to switch.\nAudio items in Item mode move over the selection.',
+  ['Take Offset'] = 'Moves the start inside the source (added to what is there). Presets: Flat, Scan forward, Scan back, Random (the seed), or a curve from ReaCat.\nItem: steps over the items of each source file. Whole: over all selected items of a track.\nRight-click the header to switch.\nMIDI: the content of the item moves.',
   ['Reverse'] = 'On a MIDI item the notes and controllers are mirrored in time.',
   ['Beat Chopper'] = 'On MIDI items its Fade Out lowers the velocities.',
   ['Snare Roll Builder'] = 'On MIDI items its Pitch transposes; its small Fade works on audio only.',
@@ -25,7 +26,7 @@ local TESTED = { -- the factory modifiers checked on MIDI items; user modifiers 
   ['Invert Selection']=1, ['Mute']=1, ['Nudge (Beats)']=1, ['Nudge (Seconds)']=1, ['Pattern Selection']=1, ['Repeat']=1,
   ['Select All']=1, ['Select First']=1, ['Select Last']=1, ['Select Muted Items']=1, ['Select Only At']=1, ['Select Random']=1,
   ['Select at']=1, ['Set Length (Beats)']=1, ['Set Length (Ratio)']=1, ['Set Length (Seconds)']=1, ['Shuffle Items']=1,
-  ['Split']=1, ['Stutter']=1, ['Tag']=1, ['Take Offset (Seconds)']=1, ['Tension']=1,
+  ['Split']=1, ['Stutter']=1, ['Tag']=1, ['Tension']=1,
   
 }
 local function trim(s) return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end

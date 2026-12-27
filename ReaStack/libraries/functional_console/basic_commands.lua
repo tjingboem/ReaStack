@@ -1593,3 +1593,66 @@ function timewarp_shape(whole, preset, strength, curve)
     for _, m in ipairs(moves) do reaper.SetMediaItemInfo_Value(m[1], 'D_POSITION', m[2]) end
   end
 end
+
+-- [ReaStack] Take Offset (27 Dec 2026, replaces Take Offset (Seconds)): moves the start inside the source, added to the offset
+-- that is there. Presets: 1 Flat (Offset, seconds), 2 Scan forward (from 0 to Range over the items: a row of items reads on
+-- through the source), 3 Scan back (from Range to 0), 4 Random (0 to Range, the seed), 5 Curve (from ReaCat, times Range).
+-- One item has one offset, so the scans and the curve give steps from item to item, from the first item (start of the course)
+-- to the last (end), each track on its own. Item: each item on its own, its value from its place among the items of its own
+-- source (a sample split into pieces scans through itself); Whole: over all selected items of a track.
+-- Command: tof <whole 0|1> <preset> <offset s> <range s> <curve>
+local function tof_add(item, d)
+  local take = reaper.GetActiveTake(item)
+  if not take or d == 0 then return end
+  reaper.SetMediaItemTakeInfo_Value(take, 'D_STARTOFFS', reaper.GetMediaItemTakeInfo_Value(take, 'D_STARTOFFS') + d)
+end
+
+local function tof_source_key(item)
+  local take = reaper.GetActiveTake(item)
+  if not take then return '' end
+  if reaper.TakeIsMIDI(take) then return 'midi:' .. tostring(item) end
+  local src = reaper.GetMediaItemTake_Source(take)
+  return src and reaper.GetMediaSourceFileName(src, '') or ''
+end
+
+function takeoffset_shape(whole, preset, ofs, range, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  ofs, range = tonumber(ofs) or 0, tonumber(range) or 0
+  local items = get_selected_items()
+  if #items == 0 then return end
+  if preset == 1 then
+    for i = 1, #items do tof_add(items[i], ofs) end
+    return
+  end
+  local fn = (preset == 2) and function(x) return x end or (preset == 3) and function(x) return 1 - x end
+          or (preset == 5) and vol_shape_fn(8, curve) or nil
+  if preset ~= 4 and not fn then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local groups, gorder = {}, {}
+    if whole then groups[1] = its; gorder[1] = 1
+    else
+      for i = 1, #its do
+        local k = tof_source_key(its[i])
+        if not groups[k] then groups[k] = {}; gorder[#gorder + 1] = k end
+        table.insert(groups[k], its[i])
+      end
+    end
+    for _, k in ipairs(gorder) do
+      local g = groups[k]
+      local s = reaper.GetMediaItemInfo_Value(g[1], 'D_POSITION')
+      local e = reaper.GetMediaItemInfo_Value(g[#g], 'D_POSITION')
+      for i = 1, #g do
+        if preset == 4 then
+          tof_add(g[i], math.random() * range)
+        else
+          local x = (e > s) and (reaper.GetMediaItemInfo_Value(g[i], 'D_POSITION') - s) / (e - s) or 0
+          tof_add(g[i], fn(x) * range)
+        end
+      end
+    end
+  end
+end
