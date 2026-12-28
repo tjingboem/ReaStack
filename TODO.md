@@ -73,6 +73,7 @@ His answers (26 Dec 2026):
   is scaled to fit (his idea, 26 Dec). Proposal: draw the curve over the item strip in the window, with a start handle that
   snaps to item starts; items before the start stay as they are. The END is fixed: the end of the last selected item (his
   answer, 26 Dec); no end handle.
+  28 Dec: start handle DROPPED (his word: no use for it). Layer (copies on new tracks) DROPPED too.
   Exception (his yes, 26 Dec): for the FADES the first item is part of the curve (Fade In [whole] starts silent on item 1).
 - Shape in Item mode works inside each item (smooth); in Whole mode it works in steps, one value per item, beginning on the 2nd item.
 - Builder: no Item / Whole switch for modifiers of your own.
