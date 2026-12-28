@@ -1489,3 +1489,77 @@ function RetroCtl.draw(c)
     or 'Backwards in each item; rhythm stays')
   return changed
 end
+
+-- [ReaStack] Row (28 Dec 2026): a typed row of semitones; Offsets or Steps (Fold), Order, Start, Chords together;
+-- per Item (the row starts again in each item) or Whole (it runs on). Command "row", row_shape() in basic_commands.lua.
+RowCtl = {}
+
+function RowCtl.new_control()
+  return { type = 'row', label = 'Row', iw = true, whole = false, row = '0 4 7 12', mode = 1, order = 1, start = 1, chords = true, fold = true }
+end
+
+function RowCtl.reset(ct)
+  local whole, row = ct.whole, ct.row
+  for k, v in pairs(RowCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.row = whole, row -- the typed row stays: Reset is for the settings
+end
+
+local function row_numbers(str)
+  local r = {}
+  for v in tostring(str or ''):gmatch('[-+]?%d+%.?%d*') do r[#r + 1] = v end
+  return r
+end
+
+function RowCtl.build(c)
+  local ct = c.control
+  local nums = row_numbers(ct.row)
+  return string.format('%s %d %d %d %d %d %d %s', c.cmd or 'row', ct.whole and 1 or 0, num(ct.mode, 1), num(ct.order, 1),
+    math.floor(num(ct.start, 1)), (ct.chords == false) and 0 or 1, (ct.fold == false) and 0 or 1, #nums > 0 and table.concat(nums, ',') or '0')
+end
+
+function RowCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  local t
+  rv, t = reaper.ImGui_InputText(ctx, 'Row (semitones)', tostring(ct.row or ''))
+  if rv then ct.row = t; changed = true end
+  if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Numbers with spaces or commas, for example 0 4 7 12 or 0 -2 5') end
+  local modes = { 'Offsets', 'Steps (intervals add up)' }
+  local orders = { 'Forward', 'Backward', 'Pendulum', 'Random' }
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Mode', modes[num(ct.mode, 1)] or modes[1]) then
+    for i = 1, #modes do
+      if reaper.ImGui_Selectable(ctx, modes[i], i == num(ct.mode, 1)) then ct.mode = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Order', orders[num(ct.order, 1)] or orders[1]) then
+    for i = 1, #orders do
+      if reaper.ImGui_Selectable(ctx, orders[i], i == num(ct.order, 1)) then ct.order = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local nums = row_numbers(ct.row)
+  local n = #nums
+  if n > 1 and num(ct.order, 1) ~= 4 then -- a list, not a slider: a slider over a few numbers gets a very wide handle
+    local st = math.max(1, math.min(n, math.floor(num(ct.start, 1))))
+    local function lab(i) return string.format('number %d  (%s)', i, nums[i]) end
+    reaper.ImGui_SetNextItemWidth(ctx, 180)
+    if reaper.ImGui_BeginCombo(ctx, 'Start at', lab(st)) then
+      for i = 1, n do
+        if reaper.ImGui_Selectable(ctx, lab(i), i == st) then ct.start = i; changed = true end
+      end
+      reaper.ImGui_EndCombo(ctx)
+    end
+  end
+  rv, ct.chords = reaper.ImGui_Checkbox(ctx, 'Chords together', ct.chords ~= false)
+  changed = changed or rv
+  if num(ct.mode, 1) == 2 then
+    reaper.ImGui_SameLine(ctx, 0, 16)
+    rv, ct.fold = reaper.ImGui_Checkbox(ctx, 'Fold within an octave', ct.fold ~= false)
+    changed = changed or rv
+  end
+  reaper.ImGui_TextDisabled(ctx, ct.whole and 'The row runs on over the whole selection' or 'The row starts again in each item')
+  return changed
+end

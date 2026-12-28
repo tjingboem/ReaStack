@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Row", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -111,7 +111,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection, or to Bypass it (chapter "Working with a stack").
 
@@ -186,6 +186,21 @@ Retrograde plays the pitches in reverse order while the rhythm stays: the last p
 - **Per Item** (I, dark green): each MIDI item is turned around on its own.
 - **Whole selection** (W, dark red): all selected items of a track are one line: the last pitch of the last item comes to the start of the first item.
 - Audio: the take pitches of the items go backwards over the items of a track (Velocities too = the take volume, Lengths too = the item lengths). Audio items always use their track's selection.
+
+## Row
+
+Row lays a row of numbers you type over the notes (MIDI) or items (audio), one number per event, and starts again at the end of the row. The numbers are semitones; a chord counts as one event.
+
+- **Row (semitones)**: numbers with spaces or commas, for example 0 4 7 12 or 0 -2 5. Decimals give cents on audio (MIDI rounds them).
+- **Mode**:
+  - Offsets: each event is transposed by the next number. 0 4 7 over a row of equal notes gives an arpeggio.
+  - Steps (intervals add up): the first event stays and every next one moves by the number before it, added up, so a melody grows (2 2 -1 gives +0, +2, +4, +3, +5, +7 ...). **Fold within an octave** keeps it within one octave up or down by octave jumps.
+- **Order**: Forward, Backward, Pendulum (forward and back), Random (a number from the row for each event, from the seed).
+- **Start at**: the number of the row to begin with.
+- **Chords together** (on): notes that start together get the same number. Off: each note of a chord takes the next number.
+- **Per Item** (I, dark green): the row starts again in each MIDI item.
+- **Whole selection** (W, dark red): the row runs on over all selected items of a track.
+- Audio: the take pitch of the items, always over their track's selection.
 
 ## Random pitch
 
@@ -511,6 +526,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Octave scatter (A/M) | Notes or items jump whole octaves at random (Chance, up to 3 octaves, up and down or one way), with presets and curves, per Item or over the Whole selection (chapter "Octave scatter"). |
 | Random pitch (A/M) | A random pitch for each note or item within the Range, up and down or one way, with presets and curves, per Item or over the Whole selection (chapter "Random pitch"). |
 | Retrograde (A/M) | The pitches in reverse order while the rhythm stays (chords as wholes), velocities and lengths optional, per Item or over the Whole selection (chapter "Retrograde"). |
+| Row (A/M) | A typed row of semitones over the notes or items: Offsets or Steps, Forward, Backward, Pendulum, Random, per Item or over the Whole selection (chapter "Row"). |
 | Transpose (A/M) | Pitch with presets (Flat, Ramp up, Ramp down) and curves, per Item or over the Whole selection (chapter "Transpose"). |
 
 ### Cut

@@ -119,6 +119,8 @@ function build_command(tb)
         table.insert(t, StrumCtl.build(c))
       elseif ctype == 'retrograde' then
         table.insert(t, RetroCtl.build(c))
+      elseif ctype == 'row' then
+        table.insert(t, RowCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -181,6 +183,8 @@ function reset_command(cmd)
         StrumCtl.reset(c.control)
       elseif c.control.type == 'retrograde' then
         RetroCtl.reset(c.control)
+      elseif c.control.type == 'row' then
+        RowCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -236,6 +240,8 @@ function draw_gui_from_command(c)
     rv = StrumCtl.draw(c)
   elseif ctype == 'retrograde' then
     rv = RetroCtl.draw(c)
+  elseif ctype == 'row' then
+    rv = RowCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)

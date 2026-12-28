@@ -2604,3 +2604,83 @@ function retrograde_shape(whole, vel, len)
     end
   end
 end
+
+-- [ReaStack] Row (28 Dec 2026): a typed row of semitones laid over the notes (MIDI) or items (audio), repeating.
+-- Mode: 1 Offsets (each event is transposed by the next number of the row), 2 Steps (the numbers are intervals that add
+-- up: a melody grows from the first event; Fold keeps it within one octave up or down by octave jumps).
+-- Order: 1 Forward, 2 Backward, 3 Pendulum (forward and back), 4 Random (the seed). Start: the number to begin with.
+-- Chords: notes that start together count as one event. Item: the row starts again in each MIDI item. Whole: it runs on
+-- over all selected items of a track. Audio items always follow the row over their track's selection (take pitch,
+-- decimals give cents). Command: row <whole 0|1> <mode> <order> <start> <chords 0|1> <fold 0|1> <row: numbers with commas>
+local ROW_TOL = 0.02
+local function row_parse(str)
+  local r = {}
+  for v in tostring(str or ''):gmatch('[-+]?%d+%.?%d*') do r[#r + 1] = tonumber(v) end
+  return r
+end
+
+function row_shape(whole, mode, order, start, chords, fold, rowstr)
+  whole = (tonumber(whole) or 0) == 1
+  mode, order = math.floor(tonumber(mode) or 1), math.floor(tonumber(order) or 1)
+  start = math.max(1, math.floor(tonumber(start) or 1))
+  chords, fold = (tonumber(chords) or 1) == 1, (tonumber(fold) or 1) == 1
+  local row = row_parse(rowstr)
+  local n = #row
+  if n == 0 then return end
+  local function new_counter() return { k = 0, sum = 0 } end
+  local function next_value(c) -- the transposition (semitones) for the next event
+    local r = math.random() -- one draw per event always: the same seed, the same row
+    c.k = c.k + 1
+    local idx
+    local k = c.k + start - 2 -- 0-based position in the sequence
+    if order == 2 then idx = n - (k % n)
+    elseif order == 3 then
+      if n == 1 then idx = 1 else local per = 2 * n - 2; local m = k % per; idx = (m < n) and (m + 1) or (per - m + 1) end
+    elseif order == 4 then idx = math.floor(r * n) + 1
+    else idx = k % n + 1 end
+    local v = row[idx]
+    if mode == 2 then -- the first event stays; each next one moves by the number drawn for the event before it
+      local s = c.sum
+      c.sum = c.sum + v
+      if fold then while s > 12 do s = s - 12 end while s < -12 do s = s + 12 end end
+      return s
+    end
+    return v
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order_t, by = vol_items_by_track(items)
+  for _, tr in ipairs(order_t) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local c = new_counter()
+    local audio = {}
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then
+        if not whole then c = new_counter() end
+        local _, cnt = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, cnt - 1 do
+          local _, _, _, sp, _, _, pitch = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, p = pitch, t = reaper.MIDI_GetProjTimeFromPPQPos(mt, sp) }
+        end
+        table.sort(notes, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.p < b.p end)
+        local last_t, v
+        for _, nt in ipairs(notes) do
+          if not (chords and last_t and nt.t - last_t <= ROW_TOL) then v = next_value(c); last_t = nt.t end
+          local np = math.max(0, math.min(127, nt.p + math.floor(v + 0.5)))
+          reaper.MIDI_SetNote(mt, nt.k, nil, nil, nil, nil, nil, np, nil, true)
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        audio[#audio + 1] = it
+      end
+    end
+    local ca = new_counter()
+    for _, it in ipairs(audio) do
+      local tk = reaper.GetActiveTake(it)
+      reaper.SetMediaItemTakeInfo_Value(tk, 'D_PITCH', reaper.GetMediaItemTakeInfo_Value(tk, 'D_PITCH') + next_value(ca))
+    end
+  end
+end
