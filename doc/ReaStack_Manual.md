@@ -10,11 +10,14 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
 - **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Gate, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Accent, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Gate", "Invert", "Retrograde", "Reverse", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Mute", "Accent", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
+- **New modifiers.** Accent, Channel mode (with Polarity), Crossfade, Gate, Invert, Mute by chance, Normalize, Note length, Octave scatter, Pan, Playrate, Position, Quantize, Random pitch, Random source, Retrograde, Row, Snap to a scale, Strum, Swing, Thin out, Time warp and more (chapter "The modifiers").
+- **Bypass.** A card can be left out of the stack without removing it (chapter "Bypass").
+- **Favourites and saved stacks.** Right-click to add or delete a favourite; saved stacks go into a ReaStack folder beside the project, so they travel with it (chapter "Saving a stack").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
 Needs: ReaImGui and the ReaTeam Extensions (imgui.lua), like the original. Generate lua script needs js_ReaScriptAPI. It is an action in the Main section and works on the selected items in the arrange.
 
-![The ReaStack window: the modifier list on the left with the Level and Cut groups open (Volume has the I and W buttons), the stack on the right: Split, Volume per Item (Fade Out, dark green) and Volume over the Whole selection (a curve from ReaCat, dark red), with the buttons, the seed and the Steps row above it.](images/window.png)
+![The ReaStack window: the modifier list on the left with the Level group open (the I and W buttons at the right of the rows), the stack on the right: Split, Volume per Item (Fade Out, dark green) and Volume over the Whole selection (a curve from ReaCat, dark red), with the buttons, the seed and the Steps row (the number of selected items in red at its right) above it.](images/window.png)
 
 ![What that stack made of one bar of a drum loop: eight pieces, each with a short fade-out, and their volumes following the curve.](images/result.png)
 
@@ -743,7 +746,7 @@ A modifier is a name, a tag (its group) and lines in the command language. Each 
 
 - `spl > si 2 1 16 > Times` – Split, with an integer slider from 1 to 16 that starts at 2.
 - `nud > sd 0 -10 10 > Amount` – Nudge (Seconds), with a slider for decimals.
-- `rev > cb 1 > Enabled` – Reverse, with a checkbox that is on.
+- `rev > cb 1 > Enabled` – the plain Reverse of every selected item, with a checkbox that is on.
 
 The controls: si (integer slider), sd (decimal slider), cb (checkbox), inpi, inpd and inps (a box for an integer, a decimal or a text), and selp (the steps of a pattern). A line without a control runs as it is, so a modifier can hold a whole stack: look at Beat Chopper in modifiers.json for an example. Copy as command to clipboard gives the command line of a stack, a good start for a modifier of your own.
 
