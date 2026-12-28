@@ -71,6 +71,8 @@ https://forum.cockos.com/showthread.php?t=266975
   presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection
   (the passage of a track); the old spl command stays for Beat Chopper and saved stacks.
+- Reverse (A/M): which items play backwards by Chance (presets, ReaCat curves) or every second; Whole mirrors the whole
+  selection in time across tracks (Chance 0: only the order turned around); the old rev command stays for saved stacks.
 - Mute (A/M): mutes notes or items by Chance (the seed), nothing deleted; presets Even, Rising, Falling and ReaCat curves;
   Keep first, Chords together, MIDI Notes or Items; per Item or Whole; the old m command stays for saved stacks.
 - Crossfade (audio): Length in % of a beat or as a note value (follows the tempo), Place After / Before / Centered, Fade shape,

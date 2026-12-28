@@ -3014,3 +3014,56 @@ function mute_chance(whole, preset, chance, keep, chords, midi, curve)
   end
   reaper.UpdateArrange()
 end
+
+-- [ReaStack] Reverse with Item / Whole (28 Dec 2026): audio and MIDI alike (audio: the take plays backwards; MIDI: the
+-- notes and controllers mirrored, both through reverse()). Which items are reversed: presets 1 Even, 2 Rising, 3 Falling,
+-- 4 Curve (the curve times the Chance, the seed picks), 5 Every second. Item: each chosen item is reversed where it is;
+-- the course runs over each track's selection. Whole: the whole selection is mirrored in time as one block, across tracks
+-- (the last item comes first, layers stay together); the chosen items are reversed too, so with Even 100% the passage
+-- plays backwards and with Chance 0 only the order of the items is turned around.
+-- Command: rvs <whole 0|1> <preset> <chance 0-100> <curve>
+function reverse_shape(whole, preset, chance, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  chance = math.max(0, math.min(100, tonumber(chance) or 100)) / 100
+  local fn = (preset == 1 or preset == 5) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn then return end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  local gs, ge = vol_span(items)
+  local chosen = {}
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    if whole then s, e = gs, ge end
+    local span = math.max(e - s, 1e-9)
+    for i, it in ipairs(its) do
+      local d
+      if preset == 5 then d = (i % 2 == 0)
+      else
+        local x = math.max(0, math.min(1, (reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - s) / span))
+        local a = math.max(0, math.min(1, fn(x) or 0)) * chance
+        d = a >= 1 or (a > 0 and math.random() < a)
+      end
+      if d then chosen[#chosen + 1] = it end
+    end
+  end
+  if whole then
+    for _, it in ipairs(items) do
+      local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+      local l = reaper.GetMediaItemInfo_Value(it, 'D_LENGTH')
+      reaper.SetMediaItemInfo_Value(it, 'D_POSITION', gs + ge - (p + l))
+    end
+  end
+  if #chosen > 0 then
+    reaper.SelectAllMediaItems(0, false)
+    for _, it in ipairs(chosen) do reaper.SetMediaItemSelected(it, true) end
+    reverse()
+    reaper.SelectAllMediaItems(0, false)
+    for _, it in ipairs(items) do reaper.SetMediaItemSelected(it, true) end
+  end
+  reaper.UpdateArrange()
+end

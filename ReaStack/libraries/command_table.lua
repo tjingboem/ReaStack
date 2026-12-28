@@ -113,6 +113,8 @@ function build_command(tb)
         table.insert(t, ThinOutCtl.build(c))
       elseif ctype == 'mutechance' then
         table.insert(t, MuteCtl.build(c))
+      elseif ctype == 'reverse' then
+        table.insert(t, ReverseCtl.build(c))
       elseif ctype == 'randsource' then
         table.insert(t, RandSourceCtl.build(c))
       elseif ctype == 'playrate' then
@@ -185,6 +187,8 @@ function reset_command(cmd)
         ThinOutCtl.reset(c.control)
       elseif c.control.type == 'mutechance' then
         MuteCtl.reset(c.control)
+      elseif c.control.type == 'reverse' then
+        ReverseCtl.reset(c.control)
       elseif c.control.type == 'randsource' then
         RandSourceCtl.reset(c.control)
       elseif c.control.type == 'playrate' then
@@ -250,6 +254,8 @@ function draw_gui_from_command(c)
     rv = ThinOutCtl.draw(c)
   elseif ctype == 'mutechance' then
     rv = MuteCtl.draw(c)
+  elseif ctype == 'reverse' then
+    rv = ReverseCtl.draw(c)
   elseif ctype == 'randsource' then
     rv = RandSourceCtl.draw(c)
   elseif ctype == 'playrate' then

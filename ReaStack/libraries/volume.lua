@@ -157,7 +157,7 @@ local function preview_fn(ct)
       return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
     return nil
   end
-  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'mutechance' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'mutechance' or ct.type == 'reverse' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1341,6 +1341,60 @@ function MuteCtl.draw(c)
   changed = changed or rv
   local hint = (ct.preset == 2) and 'More muted towards the end' or (ct.preset == 3) and 'More muted at the start'
             or 'Mutes notes or items; new seed: others'
+  reaper.ImGui_TextDisabled(ctx, hint)
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Reverse with Item / Whole (28 Dec 2026): which items are reversed (Even, Rising, Falling, Curve: the chance,
+-- the seed picks; Every second); Whole mirrors the whole selection in time. Command "rvs", reverse_shape() in basic_commands.lua.
+ReverseCtl = {}
+
+function ReverseCtl.new_control()
+  return { type = 'reverse', label = 'Reverse', iw = true, whole = false, preset = 1, chance = 100, curve = nil, curve_name = nil }
+end
+
+function ReverseCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(ReverseCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function ReverseCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('rvs %d %d %d %s', ct.whole and 1 or 0, num(ct.preset, 1), math.floor(num(ct.chance, 100)), curve)
+end
+
+function ReverseCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Even', 'Rising', 'Falling', 'Curve', 'Every second' }
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #names do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if ct.preset ~= 5 then
+    local ch = math.floor(num(ct.chance, 100))
+    rv, ch = reaper.ImGui_SliderInt(ctx, 'Chance (%)', ch, 0, 100, '%d%%')
+    if rv then ct.chance = ch; changed = true end
+  end
+  local hint
+  if ct.whole then
+    hint = (ct.preset ~= 5 and num(ct.chance, 100) == 0) and 'Only the order of the items is turned around'
+        or 'The whole selection mirrored in time'
+  else
+    hint = (ct.preset == 5) and 'The 2nd, 4th ... item of each track' or 'Each chosen item plays backwards'
+  end
   reaper.ImGui_TextDisabled(ctx, hint)
   if curve_row(ct, 4) then changed = true end
   return changed

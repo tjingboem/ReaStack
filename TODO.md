@@ -65,6 +65,7 @@ His answers (26 Dec 2026):
   and the ramps.
 - Pan on MIDI: CC10.
 - Reverse [whole] on MIDI: mirror the item positions and the notes inside each item.
+  28 Dec: BUILT for audio and MIDI (ReverseCtl, reverse_shape / command rvs; Time group, A/M): Chance + presets, Every second; W mirrors the whole selection across tracks. Tested by script (all, every second, seed repeat, Rising, Whole backwards, Whole order only), screenshot. Old rev stays.
 - Split [whole]: notes that cross a cut are cut too.
 - Rate or Pitch for audio: optional (a choice in the modifier).
 - Reference (his answer, 26 Dec): the first selected item is the reference and stays as it is; the curve STARTS ON THE 2ND ITEM.
