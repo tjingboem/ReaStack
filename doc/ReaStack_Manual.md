@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Reverse", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Mute", "Crossfade", "Random source", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Accent, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Reverse", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Mute", "Accent", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -111,7 +111,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Crossfade, Random source, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Accent, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection, or to Bypass it (chapter "Working with a stack").
 
@@ -473,6 +473,30 @@ Thin out deletes notes (MIDI) or items (audio) at random, so a passage gets hole
 - **Whole selection** (W, dark red): the course runs once over all selected items of a track.
 - Audio items always follow the course over their track's selection.
 
+## Accent
+
+Accent makes some notes or items louder and the others a little softer, so a flat passage gets a pulse. On MIDI items it changes the velocities, on audio items the item volume.
+
+- **Pattern**: which places are accented.
+  - **Downbeats**: beat 1 of every bar. **Beats**: every beat. **Off-beats**: the "and" between the beats. These three look at the project grid (tempo and time signature), with a small tolerance, so slightly humanized notes still count.
+  - **Every N**: every 2nd to 16th note or item, **Starting at** the 1st, 2nd ... (Every 3 starting at 2: the 2nd, 5th, 8th ...).
+  - **Typed**: a row of x (accent), . (softer) and - (as it is) that repeats, such as x..x..x. for a 3+3+2 feel.
+  - **Random**: by Chance; the seed picks, and the same seed gives the same accents again.
+- **Accent** (0 to 100%, 50 to start): how much louder: 100% is +12 dB on audio items, +64 velocity on MIDI notes. The slider shows both.
+- **Others** (0 to 100%, 20 to start): how much softer the rest gets: 100% is -12 dB or -64 velocity. At 0 the others stay as they are.
+- A chord (notes that start together) counts as one place and is accented as a whole.
+
+| Preset | The strength over the passage |
+|---|---|
+| Even | The full Accent and Others everywhere. |
+| Rising | From nothing at the start to full strength at the end. |
+| Falling | Full strength at the start, nothing at the end. |
+| Curve | A curve from ReaCat times the strength. |
+
+- **Per Item** (I, dark green): Every N, Typed and the course count from the start of each MIDI item.
+- **Whole selection** (W, dark red): they count on over all selected items of a track, so a pattern runs on across item borders.
+- Audio items always count and follow the course over their track's selection.
+
 ## Mute
 
 Mute silences notes (MIDI) or items at random, by a Chance. Nothing is deleted: muted notes and items stay where they are, greyed, and can be unmuted by hand. The same seed mutes the same ones again; New picks others. A curve from ReaCat decides how the chance runs over the passage.
@@ -611,6 +635,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 |---|---|
 | Channel mode (A) | Swap, Mono, Left only, Right only or the Polarity flipped, on all items, every second, every Nth or at random; Ping-pong (chapter "Channel mode"). |
 | Crossfade (A) | Lets items fade into each other: Length in % of a beat or as a note value, Place (after, before, centered), Fade shape, presets and curves; items that touch, or a gap up to the Length; the course per track (Item) or over the Whole selection (chapter "Crossfade"). |
+| Accent (A/M) | Some notes or items louder, the others softer: Downbeats, Beats, Off-beats, Every N, Typed or Random; presets and curves; per Item or over the Whole selection (chapter "Accent"). |
 | Mute (A/M) | Mutes notes or items by Chance (the seed), with presets and curves, per Item or over the Whole selection (chapter "Mute"). |
 | Normalize (A/M) | Peak or RMS to a target, per Item or over the Whole selection (chapter "Normalize"). |
 | Pan (A/M) | Places between left and right with presets (Flat, sweeps, Alternate, Random) and curves, per Item or over the Whole selection (chapter "Pan"). |

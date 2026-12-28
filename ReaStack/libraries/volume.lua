@@ -157,7 +157,7 @@ local function preview_fn(ct)
       return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
     return nil
   end
-  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'mutechance' or ct.type == 'reverse' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'mutechance' or ct.type == 'reverse' or ct.type == 'accent' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1395,6 +1395,93 @@ function ReverseCtl.draw(c)
   else
     hint = (ct.preset == 5) and 'The 2nd, 4th ... item of each track' or 'Each chosen item plays backwards'
   end
+  reaper.ImGui_TextDisabled(ctx, hint)
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Accent with Item / Whole (28 Dec 2026): Pattern (Downbeats, Beats, Off-beats, Every N, Typed, Random),
+-- Accent and Others softer (% of +-12 dB / +-64 velocity), presets for the strength over the passage.
+-- Command "acc", accent_shape() in basic_commands.lua.
+AccentCtl = {}
+local ACC_PATTERNS = { 'Downbeats', 'Beats', 'Off-beats', 'Every N', 'Typed', 'Random' }
+
+function AccentCtl.new_control()
+  return { type = 'accent', label = 'Accent', iw = true, whole = false, preset = 1, pattern = 1, n = 4, start = 1, chance = 30,
+           up = 50, down = 20, typed = 'x..x..x.', curve = nil, curve_name = nil }
+end
+
+function AccentCtl.reset(ct)
+  local whole, curve, name, typed = ct.whole, ct.curve, ct.curve_name, ct.typed
+  for k, v in pairs(AccentCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name, ct.typed = whole, curve, name, typed
+end
+
+function AccentCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  local typed = tostring(ct.typed or ''):gsub('[^xX%.%-]', '')
+  return string.format('acc %d %d %d %d %d %d %d %d %s %s', ct.whole and 1 or 0, num(ct.preset, 1), num(ct.pattern, 1),
+    num(ct.n, 4), num(ct.start, 1), math.floor(num(ct.chance, 30)), math.floor(num(ct.up, 50)), math.floor(num(ct.down, 20)),
+    typed ~= '' and typed or 'n', curve)
+end
+
+function AccentCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Even', 'Rising', 'Falling', 'Curve' }
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #names do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local pat = num(ct.pattern, 1)
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Pattern', ACC_PATTERNS[pat] or ACC_PATTERNS[1]) then
+    for i = 1, #ACC_PATTERNS do if reaper.ImGui_Selectable(ctx, ACC_PATTERNS[i], i == pat) then ct.pattern = i; changed = true end end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  pat = num(ct.pattern, 1)
+  if pat == 4 then
+    local n = num(ct.n, 4)
+    reaper.ImGui_SetNextItemWidth(ctx, 80)
+    if reaper.ImGui_BeginCombo(ctx, 'Every', tostring(n)) then
+      for i = 2, 16 do if reaper.ImGui_Selectable(ctx, tostring(i), i == n) then ct.n = i; if num(ct.start, 1) > i then ct.start = 1 end; changed = true end end
+      reaper.ImGui_EndCombo(ctx)
+    end
+    reaper.ImGui_SameLine(ctx, 0, 16)
+    local st = math.min(num(ct.start, 1), num(ct.n, 4))
+    reaper.ImGui_SetNextItemWidth(ctx, 80)
+    if reaper.ImGui_BeginCombo(ctx, 'Starting at', tostring(st)) then
+      for i = 1, num(ct.n, 4) do if reaper.ImGui_Selectable(ctx, tostring(i), i == st) then ct.start = i; changed = true end end
+      reaper.ImGui_EndCombo(ctx)
+    end
+  elseif pat == 5 then
+    reaper.ImGui_SetNextItemWidth(ctx, 180)
+    local t
+    rv, t = reaper.ImGui_InputText(ctx, 'x . -', tostring(ct.typed or ''))
+    if rv then ct.typed = t; changed = true end
+    if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'x = accent, . = softer, - = as it is\nThe pattern repeats over the notes or items') end
+  elseif pat == 6 then
+    local ch = math.floor(num(ct.chance, 30))
+    rv, ch = reaper.ImGui_SliderInt(ctx, 'Chance (%)', ch, 0, 100, '%d%%')
+    if rv then ct.chance = ch; changed = true end
+  end
+  local u = math.floor(num(ct.up, 50))
+  rv, u = reaper.ImGui_SliderInt(ctx, 'Accent', u, 0, 100, string.format('%%d%%%%  (+%.1f dB / +%d vel)', u * 0.12, math.floor(u * 0.64 + 0.5)))
+  if rv then ct.up = u; changed = true end
+  local d = math.floor(num(ct.down, 20))
+  rv, d = reaper.ImGui_SliderInt(ctx, 'Others', d, 0, 100, string.format('%%d%%%%  (-%.1f dB / -%d vel)', d * 0.12, math.floor(d * 0.64 + 0.5)))
+  if rv then ct.down = d; changed = true end
+  local hint = (pat <= 3) and 'On the project grid; a chord counts as one' or 'Counted over the notes or items; a chord counts as one'
   reaper.ImGui_TextDisabled(ctx, hint)
   if curve_row(ct, 4) then changed = true end
   return changed

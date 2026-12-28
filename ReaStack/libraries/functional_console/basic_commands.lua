@@ -3067,3 +3067,94 @@ function reverse_shape(whole, preset, chance, curve)
   end
   reaper.UpdateArrange()
 end
+
+-- [ReaStack] Accent with Item / Whole (28 Dec 2026): some notes or items louder, the others a little softer.
+-- Pattern: 1 Downbeats (beat 1 of each bar), 2 Beats, 3 Off-beats (the "and" between beats), 4 Every N (from Start),
+-- 5 Typed (x = accent, . = softer, - = as it is; repeats), 6 Random (Chance, the seed). Beat patterns look at the project
+-- grid with a small tolerance (0.08 beat), so slightly humanized notes still count. Notes that start together (a chord)
+-- count as one place. Up: 0-100% = up to +12 dB (audio items) or +64 velocity (MIDI); Down: the others, up to -12 dB /
+-- -64 velocity. Presets: 1 Even, 2 Rising, 3 Falling, 4 Curve: the strength over the passage.
+-- Item: counted and coursed over each MIDI item; Whole: over all selected items of a track. Audio items always over their
+-- track's selection.
+-- Command: acc <whole> <preset> <pattern> <n> <start> <chance> <up> <down> <typed> <curve>
+function accent_shape(whole, preset, pattern, n, start, chance, up, down, typed, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  pattern = math.floor(tonumber(pattern) or 1)
+  n = math.max(1, math.floor(tonumber(n) or 4))
+  start = math.max(1, math.min(n, math.floor(tonumber(start) or 1)))
+  chance = math.max(0, math.min(100, tonumber(chance) or 30)) / 100
+  up = math.max(0, math.min(100, tonumber(up) or 50)) / 100
+  down = math.max(0, math.min(100, tonumber(down) or 20)) / 100
+  local tp = {}
+  for ch in tostring(typed or ''):gmatch('[xX%.%-]') do tp[#tp + 1] = (ch == 'x' or ch == 'X') and 1 or (ch == '.') and -1 or 0 end
+  if pattern == 5 and #tp == 0 then return end
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or (up <= 0 and down <= 0) then return end
+  local function amt(x) return math.max(0, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local TOL = 0.08
+  local function near(f, target) local d = math.abs(f - target); return d <= TOL or math.abs(d - 1) <= TOL end
+  -- which: 1 accent, -1 softer, 0 as it is; idx counts from 1
+  local function which(t, idx)
+    if pattern <= 3 then
+      local bim, _, cml = reaper.TimeMap2_timeToBeats(0, t)
+      local fr = bim - math.floor(bim)
+      local on
+      if pattern == 1 then on = bim <= TOL or (cml and cml - bim <= TOL)
+      elseif pattern == 2 then on = near(fr, 0)
+      else on = near(fr, 0.5) end
+      return on and 1 or -1
+    elseif pattern == 4 then return ((idx - start) % n == 0) and 1 or -1
+    elseif pattern == 5 then return tp[(idx - 1) % #tp + 1]
+    else return (math.random() < chance) and 1 or -1 end
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local midx, aidx = 0, 0 -- the note-place count (Whole: over the track) and the audio item count
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then
+        local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local l = math.max(reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), 1e-9)
+        if not whole then midx = 0 end
+        local _, cnt = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, cnt - 1 do
+          local _, _, _, sp, _, _, pitch, vel = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, sp = sp, p = pitch, v = vel }
+        end
+        table.sort(notes, function(a, b) if a.sp ~= b.sp then return a.sp < b.sp end return a.p < b.p end)
+        local last_sp, w = nil, 0
+        for _, nt in ipairs(notes) do
+          local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, nt.sp)
+          if nt.sp ~= last_sp then midx = midx + 1; w = which(t, midx) end
+          last_sp = nt.sp
+          if w ~= 0 then
+            local a = amt(whole and (t - s) / span or (t - p) / l)
+            local dv = (w == 1) and up * 64 * a or -down * 64 * a
+            local nv = math.max(1, math.min(127, math.floor(nt.v + dv + 0.5)))
+            if nv ~= nt.v then reaper.MIDI_SetNote(mt, nt.k, nil, nil, nil, nil, nil, nil, nv, true) end
+          end
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        aidx = aidx + 1
+        local t = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local w = which(t, aidx)
+        if w ~= 0 then
+          local a = amt((t - s) / span)
+          local db = (w == 1) and up * 12 * a or -down * 12 * a
+          reaper.SetMediaItemInfo_Value(it, 'D_VOL', reaper.GetMediaItemInfo_Value(it, 'D_VOL') * 10 ^ (db / 20))
+        end
+      end
+    end
+  end
+  reaper.UpdateArrange()
+end
