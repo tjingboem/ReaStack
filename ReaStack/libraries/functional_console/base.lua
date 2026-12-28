@@ -85,6 +85,7 @@ local grammar_table = {
   ["row"] = {func = row_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Row, Item / Whole
   ["chm"] = {func = channel_mode, args = {"num", "num", "num", "num"}}, -- [ReaStack] Channel mode
   ["pos"] = {func = position_shape, args = {"num", "num"}}, -- [ReaStack] Position (parallel items move a little)
+  ["snp"] = {func = snap_scale, args = {"num", "num", "num", "num", "num", "num", "num", "num", "str", "str"}}, -- [ReaStack] Snap to a scale, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},

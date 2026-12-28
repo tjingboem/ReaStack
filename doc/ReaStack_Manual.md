@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Row", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -111,7 +111,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection, or to Bypass it (chapter "Working with a stack").
 
@@ -201,6 +201,27 @@ Row lays a row of numbers you type over the notes (MIDI) or items (audio), one n
 - **Per Item** (I, dark green): the row starts again in each MIDI item.
 - **Whole selection** (W, dark red): the row runs on over all selected items of a track.
 - Audio: the take pitch of the items, always over their track's selection.
+
+## Snap to a scale
+
+Snap to a scale moves notes (MIDI) and take pitches (audio) to the nearest note of a 12-tone scale in a key. It brings the results of Random pitch, Row or Octave scatter into a key. Microtonal tuning is ReaMicro's job: snap here into the 12-tone scale, then let ReaMicro retune it.
+
+- **Key** (C to B) and **Scale**: Major, Natural minor, Harmonic minor, Melodic minor, Dorian, Phrygian, Lydian, Mixolydian, Locrian, Major pentatonic, Minor pentatonic, Blues, Whole tone, Diminished (half-whole), or **Custom**: type the steps as semitones above the key (0 2 4 7 9 is a major pentatonic).
+- **Direction**: Nearest (halfway goes down), Up, Down. A note that is already in the scale stays.
+- **Amount** (0 to 100%): the chance that a note snaps; the seed decides which. 100% snaps every note.
+- **Avoid doubles in chords** (on): when two notes of a chord would land on the same pitch, the second goes the other way.
+- **Audio note**: the note an audio item sounds at pitch 0; the take pitch (cents too) is snapped from there.
+
+| Preset | The amount over the passage |
+|---|---|
+| Even | The full Amount everywhere. |
+| Rising | From nothing snapped at the start to the full Amount at the end: the music grows into the key. |
+| Falling | From the full Amount to nothing: it slides out of the key. |
+| Curve | A curve from ReaCat times the Amount. |
+
+- **Per Item** (I, dark green): the course runs over each MIDI item.
+- **Whole selection** (W, dark red): the course runs once over all selected items of a track.
+- Audio items always follow the course over their track's selection.
 
 ## Random pitch
 
@@ -560,6 +581,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Random pitch (A/M) | A random pitch for each note or item within the Range, up and down or one way, with presets and curves, per Item or over the Whole selection (chapter "Random pitch"). |
 | Retrograde (A/M) | The pitches in reverse order while the rhythm stays (chords as wholes), velocities and lengths optional, per Item or over the Whole selection (chapter "Retrograde"). |
 | Row (A/M) | A typed row of semitones over the notes or items: Offsets or Steps, Forward, Backward, Pendulum, Random, per Item or over the Whole selection (chapter "Row"). |
+| Snap to a scale (A/M) | Notes and take pitches to the nearest note of a 12-tone scale in a key (or your own steps), Nearest, Up or Down, an Amount with presets and curves, per Item or over the Whole selection (chapter "Snap to a scale"). |
 | Transpose (A/M) | Pitch with presets (Flat, Ramp up, Ramp down) and curves, per Item or over the Whole selection (chapter "Transpose"). |
 
 ### Cut

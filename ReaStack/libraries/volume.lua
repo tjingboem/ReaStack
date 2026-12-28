@@ -157,7 +157,7 @@ local function preview_fn(ct)
       return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
     return nil
   end
-  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'strum' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1650,5 +1650,84 @@ function PositionCtl.draw(c)
   rv, ct.keep = reaper.ImGui_Checkbox(ctx, 'Keep the top track fixed', ct.keep ~= false)
   changed = changed or rv
   reaper.ImGui_TextDisabled(ctx, 'Each item a little earlier or later; New seed: new positions')
+  return changed
+end
+
+-- [ReaStack] Snap to a scale (28 Dec 2026): Key, Scale (or Custom), Direction, Amount with presets and curves, Avoid
+-- doubles, Audio note; per Item or Whole. Command "snp", snap_scale() in basic_commands.lua.
+SnapScaleCtl = {}
+local SNP_KEYS = { 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B' }
+
+function SnapScaleCtl.new_control()
+  return { type = 'snapscale', label = 'Snap to a scale', iw = true, whole = false, preset = 1, amount = 100, key = 0, scale = 1,
+           dir = 1, avoid = true, anote = 0, custom = '0 2 4 7 9', curve = nil, curve_name = nil }
+end
+
+function SnapScaleCtl.reset(ct)
+  local whole, curve, name, key, scale, custom = ct.whole, ct.curve, ct.curve_name, ct.key, ct.scale, ct.custom
+  for k, v in pairs(SnapScaleCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name, ct.key, ct.scale, ct.custom = whole, curve, name, key, scale, custom -- Reset keeps the key and scale
+end
+
+function SnapScaleCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  local cust = {}
+  for v in tostring(ct.custom or ''):gmatch('%-?%d+') do cust[#cust + 1] = v end
+  return string.format('%s %d %d %d %d %d %d %d %d %s %s', c.cmd or 'snp', ct.whole and 1 or 0, num(ct.preset, 1),
+    math.floor(num(ct.amount, 100)), num(ct.key, 0), num(ct.scale, 1), num(ct.dir, 1), (ct.avoid == false) and 0 or 1,
+    num(ct.anote, 0), #cust > 0 and table.concat(cust, ',') or 'n', curve)
+end
+
+local function combo(label, list, cur, width, skip)
+  local changed, val = false, cur
+  reaper.ImGui_SetNextItemWidth(ctx, width or 180)
+  if reaper.ImGui_BeginCombo(ctx, label, list[cur] or list[1]) then
+    for i = 1, #list do
+      if not (skip and skip(i)) then
+        if reaper.ImGui_Selectable(ctx, list[i], i == cur) then val = i; changed = true end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  return changed, val
+end
+
+function SnapScaleCtl.draw(c)
+  local ct = c.control
+  local changed, rv, v = false, false, nil
+  rv, v = combo('Key', SNP_KEYS, num(ct.key, 0) + 1, 70)
+  if rv then ct.key = v - 1; changed = true end
+  reaper.ImGui_SameLine(ctx, 0, 12)
+  local snames = {}
+  for i, sc in ipairs(SNP_SCALES or {}) do snames[i] = sc[1] end
+  snames[#snames + 1] = 'Custom'
+  local si = (num(ct.scale, 1) == 0) and #snames or num(ct.scale, 1)
+  rv, v = combo('Scale', snames, si, 190)
+  if rv then ct.scale = (v == #snames) and 0 or v; changed = true end
+  if num(ct.scale, 1) == 0 then
+    local t
+    rv, t = reaper.ImGui_InputText(ctx, 'Steps', tostring(ct.custom or ''))
+    if rv then ct.custom = t; changed = true end
+    if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Semitones above the key, for example 0 2 4 7 9') end
+  end
+  rv, v = combo('Direction', { 'Nearest', 'Up', 'Down' }, num(ct.dir, 1))
+  if rv then ct.dir = v; changed = true end
+  local names = { 'Even', 'Rising', 'Falling', 'Curve' }
+  local function nm(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  local nlist = { nm(1), nm(2), nm(3), nm(4) }
+  rv, v = combo('Preset', nlist, num(ct.preset, 1), 180, function(i) return i == 4 and not ct.curve end)
+  if rv then ct.preset = v; changed = true end
+  local a = math.floor(num(ct.amount, 100))
+  rv, a = reaper.ImGui_SliderInt(ctx, 'Amount (%)', a, 0, 100, '%d%%')
+  if rv then ct.amount = a; changed = true end
+  rv, ct.avoid = reaper.ImGui_Checkbox(ctx, 'Avoid doubles in chords', ct.avoid ~= false)
+  changed = changed or rv
+  reaper.ImGui_SameLine(ctx, 0, 16)
+  rv, v = combo('Audio note', SNP_KEYS, num(ct.anote, 0) + 1, 70)
+  if rv then ct.anote = v - 1; changed = true end
+  if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'The note an audio item sounds at pitch 0') end
+  reaper.ImGui_TextDisabled(ctx, 'Microtonal tuning: snap here, then ReaMicro')
+  if curve_row(ct, 4) then changed = true end
   return changed
 end

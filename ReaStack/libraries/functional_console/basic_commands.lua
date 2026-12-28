@@ -2759,3 +2759,113 @@ function position_shape(pct, keep)
     end
   end
 end
+
+-- [ReaStack] Snap to a scale (28 Dec 2026): notes (MIDI) or take pitches (audio) move to the nearest note of a 12-tone
+-- scale in a key (microtonal tuning is ReaMicro's job: snap here, retune there). Scales: see SNP_SCALES; 0 = Custom
+-- (semitones above the key, typed). Direction: 1 Nearest (a tie goes down), 2 Up, 3 Down. Amount: the chance that a note
+-- snaps (the seed); presets 1 Even, 2 Rising, 3 Falling, 4 Curve (the curve times the Amount). Avoid doubles: in a chord,
+-- a note that would land on a pitch another note already has goes the other way. Item: the course runs over each MIDI
+-- item. Whole: over all selected items of a track. Audio: the pitch is the Audio note (the note the sample sounds at
+-- pitch 0) plus the take pitch; cents are snapped too. Audio items always follow the course over the selection.
+-- Command: snp <whole 0|1> <preset> <amount %> <key 0-11> <scale> <direction> <avoid 0|1> <audio note 0-11> <custom> <curve>
+SNP_SCALES = {
+  { 'Major', {0, 2, 4, 5, 7, 9, 11} }, { 'Natural minor', {0, 2, 3, 5, 7, 8, 10} },
+  { 'Harmonic minor', {0, 2, 3, 5, 7, 8, 11} }, { 'Melodic minor', {0, 2, 3, 5, 7, 9, 11} },
+  { 'Dorian', {0, 2, 3, 5, 7, 9, 10} }, { 'Phrygian', {0, 1, 3, 5, 7, 8, 10} }, { 'Lydian', {0, 2, 4, 6, 7, 9, 11} },
+  { 'Mixolydian', {0, 2, 4, 5, 7, 9, 10} }, { 'Locrian', {0, 1, 3, 5, 6, 8, 10} },
+  { 'Major pentatonic', {0, 2, 4, 7, 9} }, { 'Minor pentatonic', {0, 3, 5, 7, 10} }, { 'Blues', {0, 3, 5, 6, 7, 10} },
+  { 'Whole tone', {0, 2, 4, 6, 8, 10} }, { 'Diminished (half-whole)', {0, 1, 3, 4, 6, 7, 9, 10} },
+}
+
+local function snp_target(p, key, set, dir, avoid_set)
+  -- p: a pitch (may have cents); set: the pitch classes of the scale; returns the scale pitch chosen
+  local function pick(avoid)
+    local best, bd
+    for q = math.floor(p) - 12, math.ceil(p) + 12 do
+      if set[(q - key) % 12] and not (avoid and avoid[q]) then
+        local ok = (dir == 2 and q >= p - 1e-9) or (dir == 3 and q <= p + 1e-9) or (dir ~= 2 and dir ~= 3)
+        if ok then
+          local d = math.abs(q - p)
+          if not bd or d < bd - 1e-9 then best, bd = q, d end -- q rises, so on a tie the lower one stays
+        end
+      end
+    end
+    return best
+  end
+  return pick(avoid_set) or pick(nil)
+end
+
+function snap_scale(whole, preset, amount, key, scale, dir, avoid, anote, custom, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  amount = math.max(0, math.min(100, tonumber(amount) or 100)) / 100
+  key = math.floor(tonumber(key) or 0) % 12
+  scale = math.floor(tonumber(scale) or 1)
+  dir = math.floor(tonumber(dir) or 1)
+  avoid = (tonumber(avoid) or 1) == 1
+  anote = math.floor(tonumber(anote) or 0) % 12
+  local steps
+  if scale == 0 then
+    steps = {}
+    for v in tostring(custom or ''):gmatch('%-?%d+') do steps[#steps + 1] = tonumber(v) % 12 end
+  else
+    steps = SNP_SCALES[scale] and SNP_SCALES[scale][2]
+  end
+  if not steps or #steps == 0 then return end
+  local set = {}
+  for _, s in ipairs(steps) do set[s % 12] = true end
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or amount <= 0 then return end
+  local function amt(x) return math.max(0, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local audio = {}
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then
+        local ip = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local il = math.max(reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), 1e-9)
+        local _, n = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, n - 1 do
+          local _, _, _, sp, _, _, pitch = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, p = pitch, t = reaper.MIDI_GetProjTimeFromPPQPos(mt, sp) }
+        end
+        table.sort(notes, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.p < b.p end)
+        local chord_t, taken = nil, {}
+        for _, nt in ipairs(notes) do
+          local r = math.random() -- one draw per note always: the same seed, the same notes
+          if not chord_t or nt.t - chord_t > 0.02 then chord_t = nt.t; taken = {} end
+          local x = whole and (nt.t - s) / span or (nt.t - ip) / il
+          local np = nt.p
+          if r < amount * amt(x) then
+            np = snp_target(nt.p, key, set, dir, avoid and taken or nil) or nt.p
+            np = math.max(0, math.min(127, np))
+          end
+          taken[np] = true
+          if np ~= nt.p then reaper.MIDI_SetNote(mt, nt.k, nil, nil, nil, nil, nil, np, nil, true) end
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        audio[#audio + 1] = it
+      end
+    end
+    for _, it in ipairs(audio) do
+      local r = math.random()
+      local tk = reaper.GetActiveTake(it)
+      local x = (reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - s) / span
+      if r < amount * amt(x) then
+        local cur = reaper.GetMediaItemTakeInfo_Value(tk, 'D_PITCH')
+        local tgt = snp_target(60 + anote + cur, key, set, dir, nil)
+        if tgt then reaper.SetMediaItemTakeInfo_Value(tk, 'D_PITCH', tgt - 60 - anote) end
+      end
+    end
+  end
+end
