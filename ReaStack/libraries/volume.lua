@@ -157,7 +157,7 @@ local function preview_fn(ct)
       return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
     return nil
   end
-  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'strum' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1398,5 +1398,62 @@ function PlayrateCtl.draw(c)
   if ct.preset == 4 then hint = hint .. '; new seed: other rates' end
   reaper.ImGui_TextDisabled(ctx, hint)
   if curve_row(ct, 5) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Strum (28 Dec 2026): Even, Rising, Falling, Curve (the Spread over the passage); Spread (% of a beat),
+-- Direction, Keep ends; per Item or Whole. Command "stm", strum_shape() in basic_commands.lua.
+StrumCtl = {}
+
+function StrumCtl.new_control()
+  return { type = 'strum', label = 'Strum', iw = true, whole = false, preset = 1, pct = 10, dir = 1, keep = true, curve = nil, curve_name = nil }
+end
+
+function StrumCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(StrumCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function StrumCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %d %d %s', c.cmd or 'stm', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.1f', num(ct.pct, 10)), num(ct.dir, 1), (ct.keep == false) and 0 or 1, curve)
+end
+
+function StrumCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Even', 'Rising', 'Falling', 'Curve' }
+  local dirs = { 'Down (low to high)', 'Up (high to low)', 'Alternate', 'Random' }
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #names do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local v = num(ct.pct, 10)
+  local ms = v / 100 * 60 / math.max(1, reaper.Master_GetTempo()) * 1000
+  rv, v = reaper.ImGui_SliderDouble(ctx, 'Spread (% of a beat)', v, 0, 100, string.format('%%.0f%%%%  (%.0f ms at %.0f BPM)', ms, reaper.Master_GetTempo()))
+  if rv then ct.pct = v; changed = true end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Direction', dirs[num(ct.dir, 1)] or dirs[1]) then
+    for i = 1, #dirs do
+      if reaper.ImGui_Selectable(ctx, dirs[i], i == num(ct.dir, 1)) then ct.dir = i; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  rv, ct.keep = reaper.ImGui_Checkbox(ctx, 'Keep ends', ct.keep ~= false)
+  changed = changed or rv
+  reaper.ImGui_TextDisabled(ctx, 'Chords: notes (or items on several tracks) that start together')
+  if curve_row(ct, 4) then changed = true end
   return changed
 end

@@ -80,6 +80,7 @@ local grammar_table = {
   ["thn"] = {func = thin_out, args = {"num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Thin out, Item / Whole
   ["rsrc"] = {func = random_source, args = {"num", "num", "num", "num", "str"}}, -- [ReaStack] Random source, Item / Whole
   ["prt"] = {func = playrate_shape, args = {"num", "num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Playrate, Item / Whole
+  ["stm"] = {func = strum_shape, args = {"num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Strum, Item / Whole
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},

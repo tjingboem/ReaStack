@@ -2398,3 +2398,115 @@ function playrate_shape(whole, preset, rate, range, ppitch, follow, steps, curve
     end
   end
 end
+
+-- [ReaStack] Strum (28 Dec 2026): the notes of a chord start one after another, like a strummed guitar. Spread: from the
+-- first to the last note of a chord, as % of one beat at the tempo where the chord is (his wish: % against the BPM, so it
+-- follows tempo changes; 25% at 120 BPM = 125 ms). Direction: 1 Down (low to high), 2 Up (high to low), 3 Alternate
+-- (down, up, ...), 4 Random (the seed). Presets: 1 Even, 2 Rising (from no spread to the full Spread), 3 Falling,
+-- 4 Curve (the curve times the Spread). Item: the course runs over each MIDI item. Whole: over all selected items of a track.
+-- A chord: notes that start within 20 ms of each other. Keep ends: the notes still end where they did (else they move).
+-- Audio: items on several tracks that start together are a chord; Down = from the top track down. They move whole, and
+-- follow the course over the whole selection. Command: stm <whole 0|1> <preset> <spread %> <direction> <keep ends 0|1> <curve>
+local STM_TOL = 0.02
+function strum_shape(whole, preset, pct, dir, keep, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  pct = math.max(0, math.min(100, tonumber(pct) or 10)) / 100
+  dir = math.floor(tonumber(dir) or 1)
+  keep = (tonumber(keep) or 1) == 1
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or pct <= 0 then return end
+  local function amt(x) return math.max(0, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local function beat(t)
+    local bpm = reaper.TimeMap_GetDividedBpmAtTime(t)
+    if not bpm or bpm <= 0 then bpm = reaper.Master_GetTempo() end
+    return 60 / bpm
+  end
+  local alt = 0
+  local function ordered(list, low_first) -- list sorted low to high (pitch or top track first); gives the play order
+    local r = math.random() -- one draw per chord always: the same seed, the same strums
+    local d = dir
+    if d == 3 then alt = alt + 1; d = (alt % 2 == 1) and 1 or 2 end
+    local out = {}
+    for i = 1, #list do out[i] = list[i] end
+    if d == 2 then for i = 1, math.floor(#out / 2) do out[i], out[#out + 1 - i] = out[#out + 1 - i], out[i] end
+    elseif d == 4 then
+      local seed = math.floor(r * 2147483646) + 1
+      for i = #out, 2, -1 do seed = (seed * 16807) % 2147483647; local j = seed % i + 1; out[i], out[j] = out[j], out[i] end
+    end
+    return out
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  local audio = {}
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    alt = 0
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then
+        if not whole then alt = 0 end
+        local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local l = math.max(reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), 1e-9)
+        local _, n = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, n - 1 do
+          local _, _, _, sp, ep, _, pitch = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, sp = sp, ep = ep, p = pitch, t = reaper.MIDI_GetProjTimeFromPPQPos(mt, sp) }
+        end
+        table.sort(notes, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.p < b.p end)
+        local i = 1
+        while i <= #notes do
+          local j = i
+          while j < #notes and notes[j + 1].t - notes[i].t <= STM_TOL do j = j + 1 end
+          if j > i then
+            local chord = {}
+            for q = i, j do chord[#chord + 1] = notes[q] end
+            table.sort(chord, function(a, b) return a.p < b.p end)
+            local t0 = notes[i].t
+            local x = whole and (t0 - s) / span or (t0 - p) / l
+            local spread = pct * beat(t0) * amt(x)
+            local seq = ordered(chord)
+            for q, nt in ipairs(seq) do
+              local nt_t = t0 + spread * (q - 1) / (#seq - 1)
+              local nsp = reaper.MIDI_GetPPQPosFromProjTime(mt, nt_t)
+              local nep = nt.ep
+              if keep then nep = math.max(nep, nsp + 1) else nep = nt.ep + (nsp - nt.sp) end
+              reaper.MIDI_SetNote(mt, nt.k, nil, nil, nsp, nep, nil, nil, nil, true)
+            end
+          end
+          i = j + 1
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        audio[#audio + 1] = { it = it, pos = reaper.GetMediaItemInfo_Value(it, 'D_POSITION'), tn = reaper.GetMediaTrackInfo_Value(tr, 'IP_TRACKNUMBER') }
+      end
+    end
+  end
+  if #audio >= 2 then -- chords across tracks
+    table.sort(audio, function(a, b) if a.pos ~= b.pos then return a.pos < b.pos end return a.tn < b.tn end)
+    local s, e = audio[1].pos, audio[#audio].pos
+    local span = math.max(e - s, 1e-9)
+    alt = 0
+    local i = 1
+    while i <= #audio do
+      local j = i
+      while j < #audio and audio[j + 1].pos - audio[i].pos <= STM_TOL do j = j + 1 end
+      if j > i then
+        local chord = {}
+        for q = i, j do chord[#chord + 1] = audio[q] end
+        table.sort(chord, function(a, b) return a.tn < b.tn end)
+        local t0 = audio[i].pos
+        local spread = pct * beat(t0) * amt((t0 - s) / span)
+        local seq = ordered(chord)
+        for q, a in ipairs(seq) do reaper.SetMediaItemInfo_Value(a.it, 'D_POSITION', t0 + spread * (q - 1) / (#seq - 1)) end
+      end
+      i = j + 1
+    end
+  end
+end

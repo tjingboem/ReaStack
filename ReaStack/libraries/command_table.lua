@@ -115,6 +115,8 @@ function build_command(tb)
         table.insert(t, RandSourceCtl.build(c))
       elseif ctype == 'playrate' then
         table.insert(t, PlayrateCtl.build(c))
+      elseif ctype == 'strum' then
+        table.insert(t, StrumCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -173,6 +175,8 @@ function reset_command(cmd)
         RandSourceCtl.reset(c.control)
       elseif c.control.type == 'playrate' then
         PlayrateCtl.reset(c.control)
+      elseif c.control.type == 'strum' then
+        StrumCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -224,6 +228,8 @@ function draw_gui_from_command(c)
     rv = RandSourceCtl.draw(c)
   elseif ctype == 'playrate' then
     rv = PlayrateCtl.draw(c)
+  elseif ctype == 'strum' then
+    rv = StrumCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)
