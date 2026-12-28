@@ -54,6 +54,8 @@ https://forum.cockos.com/showthread.php?t=266975
   curves; per Item or over the Whole selection.
 - Random source (audio): a sound file from a folder per item (Random, Shuffle, In order; Start keep, beginning,
   random; Subfolders), or one file per track played through the items (Whole).
+- Playrate: speed of audio (tape or Preserve pitch) and MIDI items; Flat, Rising, Falling, Random, ReaCat curves;
+  Length follows, Semitone steps; per Item (items stay) or Whole (the passage moves like tape).
 - Octave scatter: notes or items jump whole octaves at random (Chance, up to 3 octaves, direction), chords together;
   presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection

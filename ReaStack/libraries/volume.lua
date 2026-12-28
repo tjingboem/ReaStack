@@ -146,6 +146,17 @@ local function fade_course(fs, u, out)
 end
 
 local function preview_fn(ct)
+  if ct.type == 'playrate' then -- the rate over the passage: 1 in the middle, Range at the top (log)
+    local p, R = num(ct.preset, 1), math.max(0.25, num(ct.range, 2))
+    local function m(e) if R >= 1 then return 0.5 + 0.5 * e else return 0.5 - 0.5 * e end end -- e: exponent 0..1
+    if p == 2 then return function(x) return m(x) end end
+    if p == 3 then return function(x) return m(1 - x) end end
+    if p == 5 then local v = curve_values(ct); if #v >= 2 then return function(x)
+      local f = x * (#v - 1); local i = math.floor(f)
+      if i >= #v - 1 then return m(v[#v]) end
+      return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
+    return nil
+  end
   if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
@@ -1320,5 +1331,72 @@ function RandSourceCtl.draw(c)
     reaper.ImGui_EndCombo(ctx)
   end
   reaper.ImGui_TextDisabled(ctx, ct.whole and 'One file per track, played through the items' or 'Each item its own file')
+  return changed
+end
+
+-- [ReaStack] Playrate (28 Dec 2026): Flat, Rising, Falling, Random, Curve; Rate, Range (factors), Preserve pitch, Length
+-- follows, Semitone steps; per Item (items stay) or Whole (the passage moves like tape). Command "prt", playrate_shape().
+PlayrateCtl = {}
+
+function PlayrateCtl.new_control()
+  return { type = 'playrate', label = 'Playrate', iw = true, whole = false, preset = 1, rate = 1, range = 2, ppitch = false, follow = true, steps = false, curve = nil, curve_name = nil }
+end
+
+function PlayrateCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(PlayrateCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function PlayrateCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('%s %d %d %s %s %d %d %d %s', c.cmd or 'prt', ct.whole and 1 or 0, num(ct.preset, 1),
+    string.format('%.4f', num(ct.rate, 1)), string.format('%.4f', num(ct.range, 2)),
+    ct.ppitch and 1 or 0, (ct.follow == false) and 0 or 1, ct.steps and 1 or 0, curve)
+end
+
+local function pr_fmt(v) return string.format('%.3fx  (%+.1f st)', v, 12 * math.log(v, 2)) end
+
+function PlayrateCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Flat', 'Rising', 'Falling', 'Random', 'Curve' }
+  local function name(i) return (i == 5 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Flat') then
+    for i = 1, #names do
+      if i ~= 5 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local log = reaper.ImGui_SliderFlags_Logarithmic()
+  if ct.preset == 1 then
+    local v = num(ct.rate, 1)
+    rv, v = reaper.ImGui_SliderDouble(ctx, 'Rate', v, 0.25, 4, pr_fmt(v), log)
+    if rv then ct.rate = v; changed = true end
+  else
+    local v = num(ct.range, 2)
+    local lab = (ct.preset == 4) and 'Range (1/x to x)' or 'Range (from 1 to x)'
+    rv, v = reaper.ImGui_SliderDouble(ctx, lab, v, 0.25, 4, pr_fmt(v), log)
+    if rv then ct.range = v; changed = true end
+  end
+  rv, ct.ppitch = reaper.ImGui_Checkbox(ctx, 'Preserve pitch', ct.ppitch == true)
+  changed = changed or rv
+  reaper.ImGui_SameLine(ctx, 0, 12)
+  rv, ct.follow = reaper.ImGui_Checkbox(ctx, 'Length follows', ct.follow ~= false)
+  changed = changed or rv
+  reaper.ImGui_SameLine(ctx, 0, 12)
+  rv, ct.steps = reaper.ImGui_Checkbox(ctx, 'Semitone steps', ct.steps == true)
+  changed = changed or rv
+  local hint = ct.whole and 'The passage moves along, like tape' or 'Every item stays where it is'
+  if ct.preset == 4 then hint = hint .. '; new seed: other rates' end
+  reaper.ImGui_TextDisabled(ctx, hint)
+  if curve_row(ct, 5) then changed = true end
   return changed
 end

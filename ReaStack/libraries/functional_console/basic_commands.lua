@@ -2334,3 +2334,67 @@ function random_source(whole, order, start, sub, folder)
   end
   reaper.Main_OnCommand(40047, 0) -- Peaks: Build any missing peaks
 end
+
+-- [ReaStack] Playrate (28 Dec 2026): the speed of audio items (tape: the pitch goes with it, or Preserve pitch) and MIDI
+-- items (the take plays faster or slower). Presets: 1 Flat (Rate), 2 Rising (from 1 to the Range factor), 3 Falling
+-- (from the Range factor to 1), 4 Random (between 1/Range and Range, the seed), 5 Curve (Range ^ curve). Ramps go in
+-- equal musical steps (geometric). Semitone steps rounds every rate to a semitone (2^(n/12)). The rate is multiplied
+-- with what the take has. Length follows: the item gets shorter when faster, so it plays the same part of the source.
+-- One rate per item: the course runs over the starts of the selected items of a track (first start 0, last start 1).
+-- Item: every item stays where it is. Whole: the passage moves along like tape: the distance from one item to the next
+-- is divided by the rate of the first, so the items keep their order and spacing at the new speed.
+-- Command: prt <whole 0|1> <preset> <rate> <range> <preserve pitch 0|1> <length follows 0|1> <semitone steps 0|1> <curve>
+function playrate_shape(whole, preset, rate, range, ppitch, follow, steps, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  rate = math.max(0.1, math.min(10, tonumber(rate) or 1))
+  range = math.max(0.1, math.min(10, tonumber(range) or 2))
+  ppitch, follow, steps = (tonumber(ppitch) or 0) == 1, (tonumber(follow) or 1) == 1, (tonumber(steps) or 0) == 1
+  local cfn = (preset == 5) and vol_shape_fn(8, curve) or nil
+  if preset == 5 and not cfn then return end
+  local function rate_at(x)
+    local u = math.random() -- always one draw per item: the same seed, the same rates
+    local r
+    if preset == 1 then r = rate
+    elseif preset == 2 then r = range ^ x
+    elseif preset == 3 then r = range ^ (1 - x)
+    elseif preset == 4 then r = range ^ (u * 2 - 1)
+    else r = range ^ math.max(0, math.min(1, cfn(x) or 0)) end
+    if steps then r = 2 ^ (math.floor(12 * math.log(r, 2) + 0.5) / 12) end
+    return r
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = {}
+    for _, it in ipairs(by[tr]) do if reaper.GetActiveTake(it) then its[#its + 1] = it end end
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local n = #its
+    local old_pos, rates = {}, {}
+    for i, it in ipairs(its) do
+      old_pos[i] = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+      rates[i] = 0 -- filled below, once all starts are known
+    end
+    local span = (n > 1) and (old_pos[n] - old_pos[1]) or 0
+    for i = 1, n do
+      rates[i] = rate_at(span > 0 and (old_pos[i] - old_pos[1]) / span or 0)
+    end
+    local new_pos = old_pos[1]
+    for i, it in ipairs(its) do
+      local tk = reaper.GetActiveTake(it)
+      local r = rates[i]
+      local old = reaper.GetMediaItemTakeInfo_Value(tk, 'D_PLAYRATE')
+      if old <= 0 then old = 1 end
+      reaper.SetMediaItemTakeInfo_Value(tk, 'D_PLAYRATE', old * r)
+      if not reaper.TakeIsMIDI(tk) then reaper.SetMediaItemTakeInfo_Value(tk, 'B_PPITCH', ppitch and 1 or 0) end
+      if follow then
+        reaper.SetMediaItemInfo_Value(it, 'D_LENGTH', reaper.GetMediaItemInfo_Value(it, 'D_LENGTH') / r)
+      end
+      if whole and follow then
+        if i > 1 then new_pos = new_pos + (old_pos[i] - old_pos[i - 1]) / rates[i - 1] end
+        reaper.SetMediaItemInfo_Value(it, 'D_POSITION', new_pos)
+      end
+    end
+  end
+end

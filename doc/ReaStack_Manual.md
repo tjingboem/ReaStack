@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Take Offset", "Note length", "Invert", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Take Offset", "Note length", "Invert", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -107,7 +107,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
@@ -288,6 +288,29 @@ Time warp moves events as if the tempo changed over the passage. The first and t
 - With Ritardando items can come to overlap; Fix Overlaps afterwards shortens them.
 
 Tension does something related (it pushes the items towards the start or the end); Time warp adds the curve, the notes inside MIDI items, and Item / Whole.
+
+## Playrate
+
+Playrate changes the speed of the items. On audio it works like tape: faster is higher, slower is lower, unless Preserve pitch is on. On MIDI items the take plays faster or slower.
+
+- **Rate** (Flat): 0.25x to 4x; the slider also shows the change in semitones (2x = +12).
+- **Range** (the other presets): the factor the course goes to (Rising, Falling, Curve), or the outer limits 1/x to x (Random).
+- **Preserve pitch** (audio, off): the speed changes, the pitch stays.
+- **Length follows** (on): an item gets shorter when it plays faster, so it plays the same part of its source. Off: the item keeps its length and plays more or less of the source.
+- **Semitone steps** (off): every rate is rounded to a semitone, so tape pitches stay in tune with each other.
+- The rate is multiplied with what the item had: two Playrates of 2x make 4x.
+
+| Preset | The rate of each item |
+|---|---|
+| Flat | The Rate for every item. |
+| Rising | From 1x at the first item to the Range at the last, in equal musical steps. |
+| Falling | From the Range back to 1x. |
+| Random | Between 1/Range and Range, from the seed. |
+| Curve | A curve from ReaCat: low = 1x, high = the Range. |
+
+- **Per Item** (I, dark green): every item stays where it is; only its speed (and length) changes.
+- **Whole selection** (W, dark red): the passage moves along like tape: the distance from one item to the next is divided by the rate, so a faster passage gets closer together and a slower one spreads out. Works with Length follows on.
+- One rate per item: the course runs over the starts of the selected items of a track.
 
 ## Take Offset
 
@@ -474,6 +497,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Humanize (A/M) | Random timing and level, following the seed, with presets and curves, per Item or over the Whole selection (chapter "Humanize"). |
 | Note length (A/M) | Staccato to legato: Flat, Rising, Falling, Legato, Curve, per Item or over the Whole selection (chapter "Note length"). |
 | Nudge (Beats), Nudge (Seconds) (A/M) | Moves the items later or earlier. |
+| Playrate (A/M) | The speed of the items (tape, or Preserve pitch), Flat, ramps, Random and curves; per Item (items stay) or over the Whole selection (the passage moves like tape) (chapter "Playrate"). |
 | Quantize (A/M) | Towards the grid by Strength, with presets and curves, per Item or over the Whole selection (chapter "Quantize"). |
 | Reverse (A/M) | Reverses the items. On MIDI items the notes and controllers are mirrored in time. |
 | Set Length (Beats), (Ratio), (Seconds) (A/M) | Sets the length of each item: in beats, as a part of its length, or in seconds. |
