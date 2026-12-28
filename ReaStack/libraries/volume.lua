@@ -1032,7 +1032,10 @@ XfadeCtl = {}
 local X_NAMES = { 'Even', 'Rising', 'Falling', 'Curve' }
 
 function XfadeCtl.new_control()
-  return { type = 'crossfade', label = 'Crossfade', iw = true, whole = false, preset = 1, ms = 20, fshape = 0, curve = nil, curve_name = nil }
+  -- 28 Dec 2026 (his wish): the length in beats (Unit: % of a beat or a note value), Place (After, Before, Centered);
+  -- command xfb. Old saved cards with only ms get the defaults.
+  return { type = 'crossfade', label = 'Crossfade', iw = true, whole = false, preset = 1, unit = 1, pct = 10, note = 2,
+           place = 1, fshape = 0, curve = nil, curve_name = nil }
 end
 
 function XfadeCtl.reset(ct)
@@ -1044,8 +1047,8 @@ end
 function XfadeCtl.build(c)
   local ct = c.control
   local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
-  return string.format('%s %d %d %s %d %s', c.cmd or 'xfd', ct.whole and 1 or 0, num(ct.preset, 1),
-    string.format('%.2f', num(ct.ms, 20)), num(ct.fshape, 0), curve)
+  return string.format('xfb %d %d %d %s %d %d %d %s', ct.whole and 1 or 0, num(ct.preset, 1), num(ct.unit, 1),
+    string.format('%.1f', num(ct.pct, 10)), num(ct.note, 2), num(ct.place, 1), num(ct.fshape, 0), curve)
 end
 
 function XfadeCtl.draw(c)
@@ -1064,8 +1067,36 @@ function XfadeCtl.draw(c)
     end
     reaper.ImGui_EndCombo(ctx)
   end
-  rv, ct.ms = reaper.ImGui_SliderDouble(ctx, 'Length (ms)', num(ct.ms, 20), 1, 500, '%.0f')
-  changed = changed or rv
+  local units = { '% of a beat', 'Note value' }
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Unit', units[num(ct.unit, 1)] or units[1]) then
+    for i = 1, 2 do if reaper.ImGui_Selectable(ctx, units[i], i == num(ct.unit, 1)) then ct.unit = i; changed = true end end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local bpm = math.max(1, reaper.Master_GetTempo())
+  if num(ct.unit, 1) == 1 then
+    local v = num(ct.pct, 10)
+    local ms = v / 100 * 60 / bpm * 1000
+    rv, v = reaper.ImGui_SliderDouble(ctx, 'Length', v, 1, 200, string.format('%%.0f%%%% of a beat  (%.0f ms at %.0f BPM)', ms, bpm))
+    if rv then ct.pct = v; changed = true end
+  else
+    local notes = XFB_NOTES or {}
+    local ni = num(ct.note, 2)
+    local function lab(i) local n = notes[i]; if not n then return '?' end
+      return string.format('%s  (%.0f ms at %.0f BPM)', n[1], n[2] * 60 / bpm * 1000, bpm) end
+    reaper.ImGui_SetNextItemWidth(ctx, 180)
+    if reaper.ImGui_BeginCombo(ctx, 'Length', lab(ni)) then
+      for i = 1, #notes do if reaper.ImGui_Selectable(ctx, lab(i), i == ni) then ct.note = i; changed = true end end
+      reaper.ImGui_EndCombo(ctx)
+    end
+  end
+  local places = { 'After the join', 'Before the join', 'Centered' }
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Place', places[num(ct.place, 1)] or places[1]) then
+    for i = 1, 3 do if reaper.ImGui_Selectable(ctx, places[i], i == num(ct.place, 1)) then ct.place = i; changed = true end end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Before the join keeps the next attack on the beat, at full strength\n(where the next item has audio before its start)') end
   reaper.ImGui_SetNextItemWidth(ctx, 180)
   if reaper.ImGui_BeginCombo(ctx, 'Fade shape', FADE_SHAPES[num(ct.fshape, 0) + 1] or 'Linear') then
     for i = 1, #FADE_SHAPES do
@@ -1073,7 +1104,7 @@ function XfadeCtl.draw(c)
     end
     reaper.ImGui_EndCombo(ctx)
   end
-  reaper.ImGui_TextDisabled(ctx, ct.whole and 'Every next item; gaps are closed' or 'Items that touch, or with a gap up to the Length')
+  reaper.ImGui_TextDisabled(ctx, 'Joins items that touch or have a gap up to the length')
   if curve_row(ct, 4) then changed = true end
   return changed
 end

@@ -456,11 +456,14 @@ Thin out deletes notes (MIDI) or items (audio) at random, so a passage gets hole
 
 ## Crossfade
 
-Crossfade lets audio items that follow each other on a track fade into each other. The first item is made longer so it overlaps the next by the Length; the overlap gets a fade-out on the first and a fade-in on the next. Where items already overlap by more than the Length, the whole overlap becomes the crossfade.
+Crossfade lets audio items that follow each other on a track fade into each other. The length follows the tempo of the project: it is measured in beats, so at a slower tempo the crossfade gets longer. The overlap gets a fade-out on the first item and a fade-in on the next. Where items already overlap by more than the Length, the whole overlap becomes the crossfade.
 
-- **Length** (1 to 500 ms) and **Fade shape** (Linear, Fast, Slow, S-curve, S-curve steep, as in Volume).
-- **Per Item** (I, dark green): items that touch or overlap get a crossfade, such as the pieces of a Split or a Stutter, and also items with a small gap, up to the Length (at 200 ms, items 150 ms apart are joined). Items further apart stay as they are.
-- **Whole selection** (W, dark red): every next item on the track; gaps are closed (the item before is made longer up to the next), so the track becomes one passage without holes.
+- **Unit**: **% of a beat** (the Length slider runs from 1 to 200 %; the slider shows the ms at the project tempo, at 120 BPM 10 % is 50 ms) or **Note value** (1/64, 1/32, 1/16, 1/8, 1/4, 1/2 and the triplets 1/32T, 1/16T, 1/8T, 1/4T). The tempo where the join lies is used, so a tempo change in the project is followed.
+- **Place**: **After the join** (the first item runs on into the next one; the attack of the next item is faded in, so it is softer), **Before the join** (the next item starts earlier by the Length, reaching back into its source, so its attack still lands on its place at full strength), **Centered** (half before, half after). Before only reaches as far as the next item has audio before its start; the rest goes after the join.
+- **Fade shape** (Linear, Fast, Slow, S-curve, S-curve steep, as in Volume).
+- Items are joined when they touch or overlap, such as the pieces of a Split or a Stutter, and also when the gap between them is no larger than the Length at that place. Items further apart stay as they are; no gaps are closed.
+- **Per Item** (I, dark green): the preset runs over each track's selection on its own.
+- **Whole selection** (W, dark red): the preset runs once over the whole selection, across all tracks, by time.
 
 | Preset | The crossfade length |
 |---|---|
@@ -566,7 +569,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Modifier | What it does |
 |---|---|
 | Channel mode (A) | Swap, Mono, Left only, Right only or the Polarity flipped, on all items, every second, every Nth or at random; Ping-pong (chapter "Channel mode"). |
-| Crossfade (A) | Lets items fade into each other: Length, Fade shape, presets and curves, per Item (items that touch, or a gap up to the Length) or over the Whole selection (gaps closed) (chapter "Crossfade"). |
+| Crossfade (A) | Lets items fade into each other: Length in % of a beat or as a note value, Place (after, before, centered), Fade shape, presets and curves; items that touch, or a gap up to the Length; the course per track (Item) or over the Whole selection (chapter "Crossfade"). |
 | Mute (A/M) | Mutes the selected items. |
 | Normalize (A/M) | Peak or RMS to a target, per Item or over the Whole selection (chapter "Normalize"). |
 | Pan (A/M) | Places between left and right with presets (Flat, sweeps, Alternate, Random) and curves, per Item or over the Whole selection (chapter "Pan"). |

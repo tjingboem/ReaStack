@@ -71,8 +71,9 @@ https://forum.cockos.com/showthread.php?t=266975
   presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection
   (the passage of a track); the old spl command stays for Beat Chopper and saved stacks.
-- Crossfade (audio): Length, Fade shape, presets Even, Rising, Falling and ReaCat curves; per Item (items that touch, or a gap up to the Length)
-  or over the Whole selection (every next item, gaps closed).
+- Crossfade (audio): Length in % of a beat or as a note value (follows the tempo), Place After / Before / Centered, Fade shape,
+  presets Even, Rising, Falling and ReaCat curves; joins items that touch or have a gap up to the Length (no gaps closed);
+  the course per track (Item) or over the Whole selection; the old xfd command stays for saved stacks.
 - Favourites: right-click Delete from Favourites (also on the name of I/W rows); saved stacks listed there (click
   loads, right-click deletes); Save writes to <project>/ReaStack (portable), unsaved project: user_files; one group open at a time.
 - Bypass: right-click a stack header; the card turns grey, the circle shows -, the stack runs without it.

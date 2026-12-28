@@ -2869,3 +2869,79 @@ function snap_scale(whole, preset, amount, key, scale, dir, avoid, anote, custom
     end
   end
 end
+
+-- [ReaStack] Crossfade in beats (28 Dec 2026, his wish: work with the BPM): replaces xfd in the GUI (xfd stays for saved
+-- stacks). Length: Unit 1 = % of one beat (1-200), Unit 2 = a note value (XFB_NOTES, in beats), at the tempo where the join
+-- is. Items join when they touch, overlap, or have a gap no larger than the crossfade length there.
+-- Place: 1 After the join (the first item runs on into the next; the next attack is faded in), 2 Before the join (the next
+-- item starts earlier by the length, reaching back into its source, so the crossfade is over when its attack lands; only
+-- as far as the source has audio before the item, the rest goes after), 3 Centered (half before, half after).
+-- Presets (the length over the passage): 1 Even, 2 Rising, 3 Falling, 4 Curve. Item: the course runs over each track's
+-- selection. Whole: once over the whole selection, across tracks. No gaps are closed. MIDI items are left alone.
+-- Command: xfb <whole 0|1> <preset> <unit> <pct> <note idx> <place> <fade shape> <curve>
+XFB_NOTES = { {'1/64', 1/16}, {'1/32', 1/8}, {'1/16', 1/4}, {'1/8', 1/2}, {'1/4', 1}, {'1/2', 2},
+              {'1/32T', 1/12}, {'1/16T', 1/6}, {'1/8T', 1/3}, {'1/4T', 2/3} }
+function crossfade_beat(whole, preset, unit, pct, note, place, fshape, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  unit = math.floor(tonumber(unit) or 1)
+  pct = math.max(0, math.min(200, tonumber(pct) or 10))
+  note = math.floor(tonumber(note) or 2)
+  place = math.floor(tonumber(place) or 1)
+  fshape = math.max(0, math.min(4, math.floor(tonumber(fshape) or 0)))
+  local beats = (unit == 2) and (XFB_NOTES[note] and XFB_NOTES[note][2] or 1/8) or pct / 100
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or beats <= 0 then return end
+  local function beat(t)
+    local bpm = reaper.TimeMap_GetDividedBpmAtTime(t)
+    if not bpm or bpm <= 0 then bpm = reaper.Master_GetTempo() end
+    return 60 / bpm
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  local gs, ge = math.huge, -math.huge -- the span of the whole selection (Whole)
+  local tracks = {}
+  for _, tr in ipairs(order) do
+    local its = {}
+    for _, it in ipairs(by[tr]) do if not midi_take(it) and reaper.GetActiveTake(it) then its[#its + 1] = it end end
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    if #its >= 1 then
+      local s, e = vol_span(its)
+      gs, ge = math.min(gs, s), math.max(ge, e)
+      tracks[#tracks + 1] = { its = its, s = s, e = e }
+    end
+  end
+  local share = (place == 2) and 1 or (place == 3) and 0.5 or 0
+  for _, T in ipairs(tracks) do
+    local its = T.its
+    local s, span = whole and gs or T.s, math.max((whole and ge or T.e) - (whole and gs or T.s), 1e-9)
+    for i = 1, #its - 1 do
+      local a, b = its[i], its[i + 1]
+      local ap = reaper.GetMediaItemInfo_Value(a, 'D_POSITION')
+      local ae = ap + reaper.GetMediaItemInfo_Value(a, 'D_LENGTH')
+      local bp = reaper.GetMediaItemInfo_Value(b, 'D_POSITION')
+      local len = beats * beat(bp) * math.max(0, math.min(1, fn((bp - s) / span) or 0))
+      local gap = bp - ae
+      if len > 0 and gap <= math.max(len, 0.001) then
+        local btk = reaper.GetActiveTake(b)
+        local rate = reaper.GetMediaItemTakeInfo_Value(btk, 'D_PLAYRATE'); if rate <= 0 then rate = 1 end
+        local offs = reaper.GetMediaItemTakeInfo_Value(btk, 'D_STARTOFFS')
+        local before = math.min(len * share, math.max(0, offs / rate)) -- only as far as the source has audio before b
+        local after = len - before
+        if before > 0 then
+          reaper.SetMediaItemInfo_Value(b, 'D_POSITION', bp - before)
+          reaper.SetMediaItemInfo_Value(b, 'D_LENGTH', reaper.GetMediaItemInfo_Value(b, 'D_LENGTH') + before)
+          reaper.SetMediaItemTakeInfo_Value(btk, 'D_STARTOFFS', offs - before * rate)
+        end
+        local nbp = bp - before
+        local aend = math.max(ae, bp + after)
+        if aend > ae then reaper.SetMediaItemInfo_Value(a, 'D_LENGTH', aend - ap) end
+        local over = aend - nbp
+        set_fade(a, true, over, fshape)
+        set_fade(b, false, over, fshape)
+      end
+    end
+  end
+end
