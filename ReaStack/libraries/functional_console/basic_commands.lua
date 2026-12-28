@@ -2684,3 +2684,44 @@ function row_shape(whole, mode, order, start, chords, fold, rowstr)
     end
   end
 end
+
+-- [ReaStack] Channel mode (28 Dec 2026): the take channel mode of audio items (REAPER: 0 Normal, 1 Swap (reverse
+-- stereo), 2 Mono (mix), 3 Left only, 4 Right only). Presets: 1 All (the Mode on every item), 2 Alternate (every
+-- second item, the first one first), 3 Every Nth, 4 Random (each item by Chance, the seed), 5 Ping-pong (Left, Right,
+-- Left ...), 6 Random left/right (the seed). Items not chosen are set to Normal. Counted per track, in time order.
+-- Mode 5 = Polarity (his wish, 28 Dec 2026): the chosen items get the polarity flipped (REAPER: a negative take volume),
+-- the others normal polarity; the channel mode stays as it is.
+-- No Item / Whole: one setting per item. MIDI items are left alone.
+-- Command: chm <preset> <mode 1-5> <n> <chance %>
+function channel_mode(preset, mode, n, chance)
+  preset = math.floor(tonumber(preset) or 1)
+  mode = math.max(1, math.min(5, math.floor(tonumber(mode) or 1)))
+  if mode == 5 and preset >= 5 then preset = 2 end -- Ping-pong / Random left-right are channel presets
+  n = math.max(2, math.floor(tonumber(n) or 3))
+  chance = math.max(0, math.min(100, tonumber(chance) or 50)) / 100
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = {}
+    for _, it in ipairs(by[tr]) do local tk = reaper.GetActiveTake(it); if tk and not reaper.TakeIsMIDI(tk) then its[#its + 1] = it end end
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    for i, it in ipairs(its) do
+      local r = math.random() -- one draw per item always: the same seed, the same choice
+      local m
+      if preset == 1 then m = mode
+      elseif preset == 2 then m = (i % 2 == 1) and mode or 0
+      elseif preset == 3 then m = ((i - 1) % n == 0) and mode or 0
+      elseif preset == 4 then m = (r < chance) and mode or 0
+      elseif preset == 5 then m = (i % 2 == 1) and 3 or 4
+      else m = (r < 0.5) and 3 or 4 end
+      local tk = reaper.GetActiveTake(it)
+      if mode == 5 then
+        local v = math.abs(reaper.GetMediaItemTakeInfo_Value(tk, 'D_VOL'))
+        reaper.SetMediaItemTakeInfo_Value(tk, 'D_VOL', (m == 5) and -v or v)
+      else
+        reaper.SetMediaItemTakeInfo_Value(tk, 'I_CHANMODE', m)
+      end
+    end
+  end
+end

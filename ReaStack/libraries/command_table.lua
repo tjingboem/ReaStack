@@ -121,6 +121,8 @@ function build_command(tb)
         table.insert(t, RetroCtl.build(c))
       elseif ctype == 'row' then
         table.insert(t, RowCtl.build(c))
+      elseif ctype == 'chanmode' then
+        table.insert(t, ChanModeCtl.build(c))
       elseif ctype == 'checkbox' then
         if c.control.val == true then
           table.insert(t, c.cmd)
@@ -185,6 +187,8 @@ function reset_command(cmd)
         RetroCtl.reset(c.control)
       elseif c.control.type == 'row' then
         RowCtl.reset(c.control)
+      elseif c.control.type == 'chanmode' then
+        ChanModeCtl.reset(c.control)
       elseif c.control.type ~= 'selector' then
         c.control.val = c.control.default_value
       else
@@ -242,6 +246,8 @@ function draw_gui_from_command(c)
     rv = RetroCtl.draw(c)
   elseif ctype == 'row' then
     rv = RowCtl.draw(c)
+  elseif ctype == 'chanmode' then
+    rv = ChanModeCtl.draw(c)
   elseif ctype == 'slider_int' then
     rv, ct.val = reaper.ImGui_SliderInt(ctx, ct.label, ct.val, ct.vmin, ct.vmax)
     draw_offset_frame(border_color, ct.label, nil, SLIDER_ROUNDING)

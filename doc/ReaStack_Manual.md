@@ -450,6 +450,30 @@ Crossfade lets audio items that follow each other on a track fade into each othe
 
 MIDI items are left alone (A). Split followed by Shuffle Items and Crossfade gives a reordered passage without clicks.
 
+## Channel mode
+
+Channel mode sets how REAPER plays the channels of audio items, or flips their polarity, on all items or on a pattern of them. One setting per item, so there is no Item / Whole.
+
+| Mode | What you hear |
+|---|---|
+| Swap left and right | The stereo image turned around. |
+| Mono (mix) | Both channels mixed, in the middle. |
+| Left only / Right only | One channel of a stereo recording, on both sides. |
+| Polarity (flip) | The waveform upside down. On its own you hear no difference; where items overlap or are layered (Crossfade, Repeat, Delay Builder, the same sound on two tracks) flipped and normal copies partly cancel: thin, hollow, comb-like. |
+
+| Preset | Which items |
+|---|---|
+| All items | Every item gets the Mode. |
+| Alternate | The first, third, fifth ... item; the others Normal. |
+| Every Nth | The first item and every Nth after it (N = 2 to 16); the others Normal. |
+| Random | Each item by Chance, from the seed; the others Normal. |
+| Ping-pong (left, right) | Left only, Right only, Left only ... (channels only). |
+| Random left/right | Left only or Right only for each item, from the seed (channels only). |
+
+- The items are counted per track, in time order.
+- Polarity leaves the channel mode as it is, so Ping-pong followed by a Channel mode with Polarity gives both.
+- MIDI items are left alone (A).
+
 ## Random source
 
 Random source gives audio items a sound file from a folder: the items keep their place and length, the sound inside changes. The same seed gives the same files again; New gives other ones. After Split, every piece can become another sound.
@@ -512,6 +536,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 
 | Modifier | What it does |
 |---|---|
+| Channel mode (A) | Swap, Mono, Left only, Right only or the Polarity flipped, on all items, every second, every Nth or at random; Ping-pong (chapter "Channel mode"). |
 | Crossfade (A) | Lets items fade into each other: Length, Fade shape, presets and curves, per Item (items that touch, or a gap up to the Length) or over the Whole selection (gaps closed) (chapter "Crossfade"). |
 | Mute (A/M) | Mutes the selected items. |
 | Normalize (A/M) | Peak or RMS to a target, per Item or over the Whole selection (chapter "Normalize"). |

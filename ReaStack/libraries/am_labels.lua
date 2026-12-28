@@ -5,6 +5,7 @@
 -- Fade Out, Reverse and Pitch Ramp got MIDI versions the same day (basic_commands.lua), so they are A/M now.
 -- Only the label shown changes: the names in modifiers.json, in saved stacks and in favourites stay as they were.
 local AUDIO_ONLY = {
+  ['Channel mode'] = 'The channel mode of audio items: Swap left and right, Mono, Left only, Right only, or the Polarity flipped, on all items, every second, every Nth or at random (the seed); or Ping-pong and Random left/right.\nMIDI items are left alone.',
   ['Random source'] = 'Audio items get a sound file from a folder, the same again with the same seed. Order: Random, Shuffle (each once), In order. Start: keep the offset, the beginning, or a random place.\nItem: each item its own file. Whole: one file per track, played through the items as one passage.\nRight-click the header to switch.\nMIDI items are left alone.',
   ['Crossfade'] = 'Audio items fade into each other. Presets: Even, Rising, Falling, or a curve from ReaCat (the length over the passage).\nItem: items that touch, or with a gap up to the Length. Whole: every next item, gaps closed.\nRight-click the header to switch.\nMIDI items are left alone.',
 }

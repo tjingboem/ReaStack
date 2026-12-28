@@ -62,6 +62,8 @@ https://forum.cockos.com/showthread.php?t=266975
   Whole; audio: take pitches.
 - Row: a typed row of semitones over notes or items (Offsets or Steps with Fold; Forward, Backward, Pendulum,
   Random; Start at; Chords together); per Item (starts again) or Whole (runs on).
+- Channel mode (audio): Swap, Mono, Left only, Right only, Polarity on All, Alternate, Every Nth, Random items;
+  Ping-pong and Random left/right. No Item / Whole.
 - Octave scatter: notes or items jump whole octaves at random (Chance, up to 3 octaves, direction), chords together;
   presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection

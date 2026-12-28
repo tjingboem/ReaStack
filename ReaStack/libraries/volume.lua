@@ -1563,3 +1563,62 @@ function RowCtl.draw(c)
   reaper.ImGui_TextDisabled(ctx, ct.whole and 'The row runs on over the whole selection' or 'The row starts again in each item')
   return changed
 end
+
+-- [ReaStack] Channel mode (28 Dec 2026): Swap, Mono, Left only, Right only, Polarity on All, Alternate, Every Nth or Random items,
+-- or Ping-pong / Random left-right. No Item / Whole. Command "chm", channel_mode() in basic_commands.lua.
+ChanModeCtl = {}
+
+function ChanModeCtl.new_control()
+  return { type = 'chanmode', label = 'Channel mode', preset = 1, mode = 1, n = 3, chance = 50 }
+end
+
+function ChanModeCtl.reset(ct)
+  for k, v in pairs(ChanModeCtl.new_control()) do ct[k] = v end
+end
+
+function ChanModeCtl.build(c)
+  local ct = c.control
+  return string.format('%s %d %d %d %d', c.cmd or 'chm', num(ct.preset, 1), num(ct.mode, 1), math.floor(num(ct.n, 3)), math.floor(num(ct.chance, 50)))
+end
+
+function ChanModeCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  local presets = { 'All items', 'Alternate', 'Every Nth', 'Random', 'Ping-pong (left, right)', 'Random left/right' }
+  local modes = { 'Swap left and right', 'Mono (mix)', 'Left only', 'Right only', 'Polarity (flip)' }
+  local p = num(ct.preset, 1)
+  local pol = num(ct.mode, 1) == 5
+  if pol and p >= 5 then p = 1; ct.preset = 1 end -- Ping-pong and Random left/right are for the channels
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', presets[p] or presets[1]) then
+    for i = 1, #presets do
+      if not (pol and i >= 5) then
+        if reaper.ImGui_Selectable(ctx, presets[i], i == p) then ct.preset = i; changed = true end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if p <= 4 then
+    reaper.ImGui_SetNextItemWidth(ctx, 180)
+    if reaper.ImGui_BeginCombo(ctx, 'Mode', modes[num(ct.mode, 1)] or modes[1]) then
+      for i = 1, #modes do
+        if reaper.ImGui_Selectable(ctx, modes[i], i == num(ct.mode, 1)) then ct.mode = i; changed = true end
+      end
+      reaper.ImGui_EndCombo(ctx)
+    end
+  end
+  if p == 3 then
+    local n = math.floor(num(ct.n, 3))
+    rv, n = reaper.ImGui_SliderInt(ctx, 'N', n, 2, 16, 'every %d')
+    if rv then ct.n = n; changed = true end
+  elseif p == 4 then
+    local ch = math.floor(num(ct.chance, 50))
+    rv, ch = reaper.ImGui_SliderInt(ctx, 'Chance (%)', ch, 0, 100, '%d%%')
+    if rv then ct.chance = ch; changed = true end
+  end
+  local hint = (p == 5 or p == 6) and 'Stereo items: one channel each, on both sides'
+            or (pol and 'Heard only where items overlap or layer') or (p == 1) and 'Every audio item' or 'The other items: Normal'
+  if p == 4 or p == 6 then hint = hint .. '; new seed: other items' end
+  reaper.ImGui_TextDisabled(ctx, hint)
+  return changed
+end

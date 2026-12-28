@@ -83,6 +83,7 @@ local grammar_table = {
   ["stm"] = {func = strum_shape, args = {"num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Strum, Item / Whole
   ["rtg"] = {func = retrograde_shape, args = {"num", "num", "num"}}, -- [ReaStack] Retrograde, Item / Whole
   ["row"] = {func = row_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Row, Item / Whole
+  ["chm"] = {func = channel_mode, args = {"num", "num", "num", "num"}}, -- [ReaStack] Channel mode
   ["vol"] = {func = volume_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Volume with presets, Item / Whole
   ["vr"]   = {func = volume_ramp, args = {"num"}},
   ["si"]  = {func = select_index, args = {"num"}},
