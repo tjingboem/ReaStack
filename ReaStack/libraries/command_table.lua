@@ -117,6 +117,8 @@ function build_command(tb)
         table.insert(t, ReverseCtl.build(c))
       elseif ctype == 'accent' then
         table.insert(t, AccentCtl.build(c))
+      elseif ctype == 'gate' then
+        table.insert(t, GateCtl.build(c))
       elseif ctype == 'randsource' then
         table.insert(t, RandSourceCtl.build(c))
       elseif ctype == 'playrate' then
@@ -193,6 +195,8 @@ function reset_command(cmd)
         ReverseCtl.reset(c.control)
       elseif c.control.type == 'accent' then
         AccentCtl.reset(c.control)
+      elseif c.control.type == 'gate' then
+        GateCtl.reset(c.control)
       elseif c.control.type == 'randsource' then
         RandSourceCtl.reset(c.control)
       elseif c.control.type == 'playrate' then
@@ -262,6 +266,8 @@ function draw_gui_from_command(c)
     rv = ReverseCtl.draw(c)
   elseif ctype == 'accent' then
     rv = AccentCtl.draw(c)
+  elseif ctype == 'gate' then
+    rv = GateCtl.draw(c)
   elseif ctype == 'randsource' then
     rv = RandSourceCtl.draw(c)
   elseif ctype == 'playrate' then

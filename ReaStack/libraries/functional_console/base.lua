@@ -85,6 +85,7 @@ local grammar_table = {
   ["row"] = {func = row_shape, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Row, Item / Whole
   ["chm"] = {func = channel_mode, args = {"num", "num", "num", "num"}}, -- [ReaStack] Channel mode
   ["pos"] = {func = position_shape, args = {"num", "num"}}, -- [ReaStack] Position (parallel items move a little)
+  ["gat"] = {func = gate_shape, args = {"num", "num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Gate, Item / Whole
   ["acc"] = {func = accent_shape, args = {"num", "num", "num", "num", "num", "num", "num", "num", "str", "str"}}, -- [ReaStack] Accent, Item / Whole
   ["rvs"] = {func = reverse_shape, args = {"num", "num", "num", "str"}}, -- [ReaStack] Reverse, Item / Whole
   ["mtc"] = {func = mute_chance, args = {"num", "num", "num", "num", "num", "num", "str"}}, -- [ReaStack] Mute by chance, Item / Whole

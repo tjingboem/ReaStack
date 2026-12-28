@@ -73,6 +73,8 @@ https://forum.cockos.com/showthread.php?t=266975
   (the passage of a track); the old spl command stays for Beat Chopper and saved stacks.
 - Reverse (A/M): which items play backwards by Chance (presets, ReaCat curves) or every second; Whole mirrors the whole
   selection in time across tracks (Chance 0: only the order turned around); the old rev command stays for saved stacks.
+- Gate (A/M): tails cut to a length in beats (% of a beat or a note value), only shortens; Release fade on audio with a
+  Fade shape; presets and ReaCat curves; per Item or Whole.
 - Accent (A/M): some notes or items louder, the others softer (up to +-12 dB / +-64 velocity); Pattern Downbeats, Beats,
   Off-beats (project grid), Every N, Typed (x . -), Random (seed); presets and ReaCat curves; per Item or Whole.
 - Mute (A/M): mutes notes or items by Chance (the seed), nothing deleted; presets Even, Rising, Falling and ReaCat curves;

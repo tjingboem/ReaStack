@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Accent, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Reverse", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Mute", "Accent", "Crossfade", "Random source", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Gate, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Accent, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Gate", "Invert", "Retrograde", "Reverse", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Mute", "Accent", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -111,7 +111,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Accent, Crossfade, Random source, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Gate, Invert, Retrograde, Reverse, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Accent, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection, or to Bypass it (chapter "Working with a stack").
 
@@ -438,6 +438,25 @@ Note length goes from staccato to legato. On MIDI items it changes the length of
 - **Whole selection** (W, dark red): it runs once over all selected items of a track, from the first note to the last.
 - Audio items always follow it over their track's selection.
 
+## Gate
+
+Gate cuts the tails off, so sounds stop on time: every audio item and every MIDI note longer than the Length is shortened to it. The Length is measured in beats and follows the tempo. Items and notes that are already shorter stay as they are. Where Note length sets lengths as a share of each note, Gate sets one length for all, like a gate on a mixing desk that closes after a fixed time.
+
+- **Unit**: **% of a beat** (the Length slider from 5 to 400 %, showing the ms at the project tempo) or **Note value** (1/64 to 1/1 and the triplets 1/32T, 1/16T, 1/8T, 1/4T; 1/8 to start). The tempo where each item or note starts is used.
+- **Release** (0 to 100 % of the Length, 10 to start): the fade-out at the new end of audio items, so the cut does not click; the slider shows the ms. A fade-in that no longer fits is made shorter. MIDI notes simply end.
+- **Fade shape** of the release (Linear, Fast, Slow, S-curve, S-curve steep, as in Volume).
+
+| Preset | The length over the passage |
+|---|---|
+| Even | The Length everywhere. |
+| Rising | From very short at the start to the Length at the end. |
+| Falling | From the Length to very short. |
+| Curve | A curve from ReaCat times the Length. |
+
+- **Per Item** (I, dark green): the course runs over each MIDI item.
+- **Whole selection** (W, dark red): the course runs once over all selected items of a track.
+- Audio items always follow the course over their track's selection.
+
 ## Split
 
 Split cuts items into pieces. The pieces are new items that the next modifiers work on.
@@ -672,6 +691,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Fix Overlaps (Extend) (A/M) | Lengthens each item up to the next one; the last up to the end of the selection. |
 | Humanize (A/M) | Random timing and level, following the seed, with presets and curves, per Item or over the Whole selection (chapter "Humanize"). |
 | Note length (A/M) | Staccato to legato: Flat, Rising, Falling, Legato, Curve, per Item or over the Whole selection (chapter "Note length"). |
+| Gate (A/M) | Cuts tails to a length in beats (% of a beat or a note value) with a release fade on audio; only shortens; presets and curves; per Item or over the Whole selection (chapter "Gate"). |
 | Nudge (Beats), Nudge (Seconds) (A/M) | Moves the items later or earlier. |
 | Playrate (A/M) | The speed of the items (tape, or Preserve pitch), Flat, ramps, Random and curves; per Item (items stay) or over the Whole selection (the passage moves like tape) (chapter "Playrate"). |
 | Quantize (A/M) | Towards the grid by Strength, with presets and curves, per Item or over the Whole selection (chapter "Quantize"). |

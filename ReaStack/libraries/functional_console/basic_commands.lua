@@ -3158,3 +3158,67 @@ function accent_shape(whole, preset, pattern, n, start, chance, up, down, typed,
   end
   reaper.UpdateArrange()
 end
+
+-- [ReaStack] Gate with Item / Whole (28 Dec 2026): cuts the tails to a length in beats, so sounds stop on time.
+-- Length: Unit 1 = % of a beat (5-400), Unit 2 = a note value (GATE_NOTES), at the tempo where the item or note starts.
+-- Only shortens: items and notes that are already shorter stay. Audio items get a fade-out (Release, % of the gate
+-- length, with a Fade shape) at the new end; MIDI notes end at the gate length. Presets: 1 Even, 2 Rising, 3 Falling,
+-- 4 Curve: the length over the passage (never below 2% of it). Item: the course over each MIDI item; Whole: over all
+-- selected items of a track. Audio items always follow the course over their track's selection.
+-- Command: gat <whole> <preset> <unit> <pct> <note> <release> <fshape> <curve>
+GATE_NOTES = { {'1/64', 1/16}, {'1/32', 1/8}, {'1/16', 1/4}, {'1/8', 1/2}, {'1/4', 1}, {'1/2', 2}, {'1/1', 4},
+               {'1/32T', 1/12}, {'1/16T', 1/6}, {'1/8T', 1/3}, {'1/4T', 2/3} }
+function gate_shape(whole, preset, unit, pct, note, release, fshape, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  unit = math.floor(tonumber(unit) or 1)
+  pct = math.max(1, math.min(400, tonumber(pct) or 50))
+  note = math.floor(tonumber(note) or 4)
+  release = math.max(0, math.min(100, tonumber(release) or 10)) / 100
+  fshape = math.max(0, math.min(4, math.floor(tonumber(fshape) or 0)))
+  local beats = (unit == 2) and (GATE_NOTES[note] and GATE_NOTES[note][2] or 1/2) or pct / 100
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn then return end
+  local function amt(x) return math.max(0.02, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local function beat(t)
+    local bpm = reaper.TimeMap_GetDividedBpmAtTime(t)
+    if not bpm or bpm <= 0 then bpm = reaper.Master_GetTempo() end
+    return 60 / bpm
+  end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+      local l = reaper.GetMediaItemInfo_Value(it, 'D_LENGTH')
+      if mt then
+        local _, cnt = reaper.MIDI_CountEvts(mt)
+        for k = 0, cnt - 1 do
+          local _, _, _, sp, ep = reaper.MIDI_GetNote(mt, k)
+          local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, sp)
+          local x = whole and (t - s) / span or (t - p) / math.max(l, 1e-9)
+          local g = beats * beat(t) * amt(x)
+          local nep = reaper.MIDI_GetPPQPosFromProjTime(mt, t + g)
+          if nep < ep then reaper.MIDI_SetNote(mt, k, nil, nil, nil, math.max(sp + 1, math.floor(nep + 0.5)), nil, nil, nil, true) end
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        local g = beats * beat(p) * amt((p - s) / span)
+        if g < l then
+          reaper.SetMediaItemInfo_Value(it, 'D_LENGTH', g)
+          local rel = g * release
+          set_fade(it, true, rel, fshape)
+          local fin = reaper.GetMediaItemInfo_Value(it, 'D_FADEINLEN')
+          if fin + rel > g then reaper.SetMediaItemInfo_Value(it, 'D_FADEINLEN', math.max(0, g - rel)) end
+        end
+      end
+    end
+  end
+  reaper.UpdateArrange()
+end

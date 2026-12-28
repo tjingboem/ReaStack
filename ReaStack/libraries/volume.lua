@@ -157,7 +157,7 @@ local function preview_fn(ct)
       return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
     return nil
   end
-  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'mutechance' or ct.type == 'reverse' or ct.type == 'accent' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'mutechance' or ct.type == 'reverse' or ct.type == 'accent' or ct.type == 'gate' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1483,6 +1483,86 @@ function AccentCtl.draw(c)
   if rv then ct.down = d; changed = true end
   local hint = (pat <= 3) and 'On the project grid; a chord counts as one' or 'Counted over the notes or items; a chord counts as one'
   reaper.ImGui_TextDisabled(ctx, hint)
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Gate with Item / Whole (28 Dec 2026): the tails cut to a length in beats (% of a beat or a note value),
+-- Release (a fade-out on audio, % of the gate length) with a Fade shape. Command "gat", gate_shape() in basic_commands.lua.
+GateCtl = {}
+
+function GateCtl.new_control()
+  return { type = 'gate', label = 'Gate', iw = true, whole = false, preset = 1, unit = 2, pct = 50, note = 4, release = 10,
+           fshape = 0, curve = nil, curve_name = nil }
+end
+
+function GateCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(GateCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function GateCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('gat %d %d %d %s %d %d %d %s', ct.whole and 1 or 0, num(ct.preset, 1), num(ct.unit, 2),
+    string.format('%.1f', num(ct.pct, 50)), num(ct.note, 4), math.floor(num(ct.release, 10)), num(ct.fshape, 0), curve)
+end
+
+function GateCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Even', 'Rising', 'Falling', 'Curve' }
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #names do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local units = { '% of a beat', 'Note value' }
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Unit', units[num(ct.unit, 2)] or units[2]) then
+    for i = 1, 2 do if reaper.ImGui_Selectable(ctx, units[i], i == num(ct.unit, 2)) then ct.unit = i; changed = true end end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local bpm = math.max(1, reaper.Master_GetTempo())
+  local gl -- the gate length in ms at the project tempo
+  if num(ct.unit, 2) == 1 then
+    local v = num(ct.pct, 50)
+    gl = v / 100 * 60 / bpm * 1000
+    rv, v = reaper.ImGui_SliderDouble(ctx, 'Length', v, 5, 400, string.format('%%.0f%%%% of a beat  (%.0f ms at %.0f BPM)', gl, bpm))
+    if rv then ct.pct = v; changed = true end
+  else
+    local notes = GATE_NOTES or {}
+    local ni = num(ct.note, 4)
+    local function lab(i) local n = notes[i]; if not n then return '?' end
+      return string.format('%s  (%.0f ms at %.0f BPM)', n[1], n[2] * 60 / bpm * 1000, bpm) end
+    gl = notes[ni] and notes[ni][2] * 60 / bpm * 1000 or 0
+    reaper.ImGui_SetNextItemWidth(ctx, 180)
+    if reaper.ImGui_BeginCombo(ctx, 'Length', lab(ni)) then
+      for i = 1, #notes do if reaper.ImGui_Selectable(ctx, lab(i), i == ni) then ct.note = i; changed = true end end
+      reaper.ImGui_EndCombo(ctx)
+    end
+  end
+  local r = math.floor(num(ct.release, 10))
+  rv, r = reaper.ImGui_SliderInt(ctx, 'Release', r, 0, 100, string.format('%%d%%%% of the length  (%.0f ms)', gl * r / 100))
+  if rv then ct.release = r; changed = true end
+  if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'The fade-out at the new end of audio items\n(MIDI notes simply end)') end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Fade shape', FADE_SHAPES[num(ct.fshape, 0) + 1] or 'Linear') then
+    for i = 1, #FADE_SHAPES do
+      if reaper.ImGui_Selectable(ctx, FADE_SHAPES[i], i - 1 == num(ct.fshape, 0)) then ct.fshape = i - 1; changed = true end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  reaper.ImGui_TextDisabled(ctx, 'Only shortens: shorter items and notes stay')
   if curve_row(ct, 4) then changed = true end
   return changed
 end
