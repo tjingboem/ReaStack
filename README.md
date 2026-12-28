@@ -68,6 +68,7 @@ https://forum.cockos.com/showthread.php?t=266975
   or over the Whole selection (every next item, gaps closed).
 - Favourites: right-click Delete from Favourites (also on the name of I/W rows); saved stacks listed there (click
   loads, right-click deletes); Save writes to <project>/ReaStack (portable), unsaved project: user_files; one group open at a time.
+- Bypass: right-click a stack header; the card turns grey, the circle shows -, the stack runs without it.
 - Stack headers: [item] / [whole] at the left, the name in bold in the middle; smaller slider handles, green for Item
   and red for Whole.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).

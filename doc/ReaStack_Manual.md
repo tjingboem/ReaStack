@@ -52,6 +52,10 @@ The modifiers work from top to bottom, in the order of their numbers (the circle
 
 To change the order, drag a modifier by its header (the bar with its name) and drop it on another header. The numbers in the circles follow, and the stack runs again at once in the new order.
 
+### Bypass
+
+Right-click the header of a modifier and choose Bypass to leave it out without removing it. The card turns grey, its circle shows "-" instead of its number, its settings stay as they were, and the stack runs again without it. Choose Bypass once more to bring it back. Only the active modifiers are counted: with the second and third of four bypassed, the circles read 1, -, -, 2. A bypassed modifier is saved with the stack and stays bypassed when the stack is loaded.
+
 The selection modifiers matter: a modifier works on the items that are selected at that point in the stack. Select Random followed by Stutter stutters only the chosen items; Select All after it selects every item the stack made, so the next modifier works on all of them again.
 
 ## Seed
@@ -109,7 +113,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 
 The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
 
-In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
+In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection, or to Bypass it (chapter "Working with a stack").
 
 Two Volumes can be stacked: one per Item and one over the Whole selection. For example a short fade-out on every piece, and the passage as a whole dying away.
 

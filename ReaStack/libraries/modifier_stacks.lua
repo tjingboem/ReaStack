@@ -97,11 +97,14 @@ end
 function compile_modifier_stack(modifier_stack)
   local cmd_buf = {}
   for i = 1, #modifier_stack do
-    local mod = modifier_stack[i].map
-    local cmd_str = build_command(mod)
-    table.insert(cmd_buf, cmd_str)
+    if not modifier_stack[i].bypass then -- [ReaStack] a bypassed modifier stays in the stack but does nothing (28 Dec 2026)
+      local mod = modifier_stack[i].map
+      local cmd_str = build_command(mod)
+      table.insert(cmd_buf, cmd_str)
+    end
   end
   local cmd_str = table.concat(cmd_buf, ' bs ')
+  if cmd_str == '' then cmd_str = 'osa' end -- all bypassed: the items as they were, selected
   return cmd_str
 end
 

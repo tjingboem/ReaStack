@@ -411,6 +411,7 @@ function item_modifiers_frame()
     push_listbox_theme()
     if reaper.ImGui_BeginListBox(ctx, '##Stack', -FLT_MIN, h - cy - w.pd_y) then
       push_mod_stack_theme()   
+      local active_n = 0 -- [ReaStack] the active cards are counted; a bypassed one shows '-' (his wish, 28 Dec 2026)
       for i = 1, #modifier_stack do
         local mod = modifier_stack[i]
         if not mod.display_id then
@@ -424,7 +425,12 @@ function item_modifiers_frame()
         reaper.ImGui_SetNextItemOpen(ctx, true,  reaper.ImGui_Cond_Appearing())       
         local iw = mod_iw_control(mod) -- [ReaStack] Item / Whole: dark green or dark red header, right-click switches
         local whole = iw and iw.whole
-        if whole then
+        local byp = mod.bypass == true -- [ReaStack] Bypass (28 Dec 2026): grey card, '-' in the circle, left out of the run
+        if byp then
+          reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Header(), 0x3A3A3AFF)
+          reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderHovered(), 0x454545FF)
+          reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderActive(), 0x505050FF)
+        elseif whole then
           reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Header(), 0x6B2A2AFF)
           reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderHovered(), 0x7E3333FF)
           reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_HeaderActive(), 0x8E3B3BFF)
@@ -438,7 +444,7 @@ function item_modifiers_frame()
           local x1, y1 = reaper.ImGui_GetItemRectMin(ctx)
           local x2, y2 = reaper.ImGui_GetItemRectMax(ctx)
           local dl = reaper.ImGui_GetWindowDrawList(ctx)
-          local col = reaper.ImGui_GetColor(ctx, reaper.ImGui_Col_Text())
+          local col = reaper.ImGui_GetColor(ctx, byp and reaper.ImGui_Col_TextDisabled() or reaper.ImGui_Col_Text())
           local name = mod_label(mod)
           local fh = y2 - y1
           local left = x1 + fh + 2
@@ -455,22 +461,27 @@ function item_modifiers_frame()
           reaper.ImGui_DrawList_AddText(dl, nx, y1 + (fh - th) / 2, col, name)
           if reastack_bold_font then reaper.ImGui_PopFont(ctx) end
         end
-        if whole then reaper.ImGui_PopStyleColor(ctx, 3) end
-        if iw and reaper.ImGui_BeginPopupContextItem(ctx, '##iwctx') then
-          if reaper.ImGui_MenuItem(ctx, 'Per Item', nil, not whole) then if set_mod_whole(mod, false) then exec = true end end
-          if reaper.ImGui_MenuItem(ctx, 'Whole selection', nil, whole) then if set_mod_whole(mod, true) then exec = true end end
+        if byp or whole then reaper.ImGui_PopStyleColor(ctx, 3) end
+        if reaper.ImGui_BeginPopupContextItem(ctx, '##iwctx') then
+          if iw then
+            if reaper.ImGui_MenuItem(ctx, 'Per Item', nil, not whole) then if set_mod_whole(mod, false) then exec = true end end
+            if reaper.ImGui_MenuItem(ctx, 'Whole selection', nil, whole) then if set_mod_whole(mod, true) then exec = true end end
+            reaper.ImGui_Separator(ctx)
+          end
+          if reaper.ImGui_MenuItem(ctx, 'Bypass', nil, byp) then mod.bypass = not byp or nil; exec = true end
           reaper.ImGui_EndPopup(ctx)
         end
         do -- [ReaStack] the order number, at the right end of the header, left of the x
           local x1, y1 = reaper.ImGui_GetItemRectMin(ctx)
           local x2, y2 = reaper.ImGui_GetItemRectMax(ctx)
-          local num = tostring(i)
+          if not byp then active_n = active_n + 1 end
+          local num = byp and '-' or tostring(active_n)
           local tw, th = reaper.ImGui_CalcTextSize(ctx, num)
           local fh = y2 - y1
           local r = math.max(fh * 0.42, tw / 2 + 3) -- [ReaStack] in a round circle
           local cx, cy = x2 - fh - r - 4, y1 + fh / 2
           local dl = reaper.ImGui_GetWindowDrawList(ctx)
-          reaper.ImGui_DrawList_AddCircleFilled(dl, cx, cy, r, 0x4A7A6CFF)
+          reaper.ImGui_DrawList_AddCircleFilled(dl, cx, cy, r, byp and 0x5A5A5AFF or 0x4A7A6CFF)
           reaper.ImGui_DrawList_AddText(dl, cx - tw / 2, cy - th / 2, reaper.ImGui_GetColor(ctx, reaper.ImGui_Col_Text()), num)
         end
         mod_am_tooltip(mod)
@@ -508,14 +519,16 @@ function item_modifiers_frame()
             reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_SliderGrab(), whole and 0x8A3838FF or 0x3D7560FF)
             reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_SliderGrabActive(), whole and 0xA54545FF or 0x4C9076FF)
           end
+          if byp then reaper.ImGui_BeginDisabled(ctx) end
           local r = draw_cmd(mod.map)
+          if byp then reaper.ImGui_EndDisabled(ctx); r = false end
           if iw then reaper.ImGui_PopStyleColor(ctx, 2) end
           exec = exec or r
         end
         if iw then -- [ReaStack] a thin border around the card in its colour (his wish, 27 Dec 2026)
           local _, y2 = reaper.ImGui_GetCursorScreenPos(ctx) -- the start of the next line: below everything of this card
           local dl = reaper.ImGui_GetWindowDrawList(ctx)
-          reaper.ImGui_DrawList_AddRect(dl, card_x1 - 1, card_y1 - 1, card_x2 + 1, y2 - 1, whole and 0x8A3838FF or 0x3D7560FF, 3)
+          reaper.ImGui_DrawList_AddRect(dl, card_x1 - 1, card_y1 - 1, card_x2 + 1, y2 - 1, byp and 0x5A5A5AFF or whole and 0x8A3838FF or 0x3D7560FF, 3)
         end
         if i < #modifier_stack then reaper.ImGui_Dummy(ctx, 1, 6) end -- [ReaStack] a little space between the cards
         if hb == false then 
