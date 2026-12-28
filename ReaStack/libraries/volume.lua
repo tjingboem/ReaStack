@@ -1622,3 +1622,33 @@ function ChanModeCtl.draw(c)
   reaper.ImGui_TextDisabled(ctx, hint)
   return changed
 end
+
+-- [ReaStack] Position (28 Dec 2026): parallel items move a little by random amounts (Timing as % of a beat), the top
+-- track kept fixed if wanted; New seed = new positions. Command "pos", position_shape() in basic_commands.lua.
+PositionCtl = {}
+
+function PositionCtl.new_control()
+  return { type = 'position', label = 'Position', pct = 2, keep = true }
+end
+
+function PositionCtl.reset(ct)
+  for k, v in pairs(PositionCtl.new_control()) do ct[k] = v end
+end
+
+function PositionCtl.build(c)
+  local ct = c.control
+  return string.format('%s %s %d', c.cmd or 'pos', string.format('%.2f', num(ct.pct, 2)), (ct.keep == false) and 0 or 1)
+end
+
+function PositionCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  local v = num(ct.pct, 2)
+  local ms = v / 100 * 60 / math.max(1, reaper.Master_GetTempo()) * 1000
+  rv, v = reaper.ImGui_SliderDouble(ctx, 'Timing (% of a beat)', v, 0, 25, string.format('%%.1f%%%%  (up to %.0f ms)', ms))
+  if rv then ct.pct = v; changed = true end
+  rv, ct.keep = reaper.ImGui_Checkbox(ctx, 'Keep the top track fixed', ct.keep ~= false)
+  changed = changed or rv
+  reaper.ImGui_TextDisabled(ctx, 'Each item a little earlier or later; New seed: new positions')
+  return changed
+end

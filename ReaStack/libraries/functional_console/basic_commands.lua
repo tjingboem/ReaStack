@@ -2725,3 +2725,37 @@ function channel_mode(preset, mode, n, chance)
     end
   end
 end
+
+-- [ReaStack] Position (28 Dec 2026, his idea): parallel items (layers on several tracks) each move a little, earlier or
+-- later, by their own random amount; New seed gives new positions. Timing: the largest move, as % of one beat at the
+-- tempo where the item is (2% at 120 BPM = 10 ms). Keep the top track fixed: the items on the highest selected track stay,
+-- so the other layers move around it. Items move whole (audio and MIDI). One draw per item always: the same seed, the
+-- same positions. Command: pos <timing %> <keep top 0|1>
+function position_shape(pct, keep)
+  pct = math.max(0, math.min(100, tonumber(pct) or 2)) / 100
+  keep = (tonumber(keep) or 1) == 1
+  if pct <= 0 then return end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local top
+  if keep then
+    for _, it in ipairs(items) do
+      local tn = reaper.GetMediaTrackInfo_Value(reaper.GetMediaItem_Track(it), 'IP_TRACKNUMBER')
+      if not top or tn < top then top = tn end
+    end
+  end
+  local list = {}
+  for _, it in ipairs(items) do
+    list[#list + 1] = { it = it, pos = reaper.GetMediaItemInfo_Value(it, 'D_POSITION'),
+      tn = reaper.GetMediaTrackInfo_Value(reaper.GetMediaItem_Track(it), 'IP_TRACKNUMBER') }
+  end
+  table.sort(list, function(a, b) if a.tn ~= b.tn then return a.tn < b.tn end return a.pos < b.pos end)
+  for _, e in ipairs(list) do
+    local r = math.random() * 2 - 1
+    if not (keep and e.tn == top) then
+      local bpm = reaper.TimeMap_GetDividedBpmAtTime(e.pos)
+      if not bpm or bpm <= 0 then bpm = reaper.Master_GetTempo() end
+      reaper.SetMediaItemInfo_Value(e.it, 'D_POSITION', math.max(0, e.pos + r * pct * 60 / bpm))
+    end
+  end
+end

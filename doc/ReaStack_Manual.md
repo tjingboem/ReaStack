@@ -498,6 +498,14 @@ Random source gives audio items a sound file from a folder: the items keep their
 - **Whole selection** (W, dark red): one file per track, played through the items as one passage: each item plays the part of the file at its distance from the first item. The Start applies to the first item.
 - MIDI items are left alone (A).
 
+## Position
+
+Position is for parallel items: layers of a sound on several tracks. Each item moves a little earlier or later by its own random amount, so the layers drift slightly apart. Every click on New next to Seed gives new positions; the same seed brings the same positions back.
+
+- **Timing** (% of a beat, 0 to 25%): the largest move, at the tempo where the item is. 2% at 120 BPM = up to 10 ms (a slight smear), 10% = up to 50 ms (loose layers, flams). The slider shows the milliseconds at the project tempo.
+- **Keep the top track fixed** (on): the items on the highest selected track stay where they are, as the reference; the other layers move around them.
+- Audio and MIDI items move whole. Humanize does the same per item (with Level 0), but moves the top track too and works on notes inside MIDI items.
+
 ## Pan
 
 Pan places the items, or the notes, between left and right. Like Volume it is added per Item (I, dark green) or over the Whole selection (W, dark red).
@@ -612,6 +620,7 @@ Ready-made stacks of their own, each with a few sliders, and the modifiers that 
 | Beat Chopper (A/M) | Splits into sixteenths, shuffles, and picks some for stutters, tuplets and an octave up; with a fade out and an extra shuffle. On MIDI items its fade lowers the velocities. |
 | Delay Builder (A/M) | Repeats the item as delay taps: time, number of taps, feedback (dB per tap), pitch per tap, and Pogo to bend the timing. On MIDI items its pitch transposes. |
 | Color (A/M) | Gives the selected items colours from a random gradient. |
+| Position (A/M) | Parallel items each move a little, earlier or later, by a random amount (Timing as % of a beat), the top track fixed if wanted; New seed gives new positions (chapter "Position"). |
 | Random source (A) | Gives audio items a sound file from a folder (Random, Shuffle, In order; Start keep, beginning or random), per Item or one file over the Whole selection (chapter "Random source"). |
 | Snare Roll Builder (A/M) | Builds a roll from the item: repeats, swing, pitch and tension, with a small fade. On MIDI items its pitch transposes; the small fade works on audio only. |
 
