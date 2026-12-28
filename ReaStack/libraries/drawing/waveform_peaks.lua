@@ -188,9 +188,12 @@ function fetch_item_peak_data(items, disp_w, total_len, padding)
     local n_l = len/total_len
     local real_disp_w = math.floor(disp_w*n_l - padding)
     local take = reaper.GetMediaItemTake(item, 0)
-    local is_midi = reaper.TakeIsMIDI(take)
+    local is_midi = take and reaper.TakeIsMIDI(take)
     local dat = {is_midi = is_midi, len = len, n_l = n_l}
-    if is_midi then
+    if not take then -- [ReaStack] an empty item (no take) is drawn as an empty box (was: a script error, 28 Dec 2026)
+      dat.is_midi = true
+      dat.note_dat = {notes = {}}
+    elseif is_midi then
       local note_dat = get_note_data(item)
       dat.note_dat = note_dat
     else

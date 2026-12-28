@@ -69,6 +69,7 @@ A result you like can be made again: the same items, the same stack, the same se
 Every Apply is kept as a step. The steps belong to the items an Apply made, are saved with the project and come back when such items are selected.
 
 - **< and >** go back and forward one step. The items of that step come back.
+- **At the right end of the row** the number of selected items, in red.
 - **The list** shows every step: its number, the modifiers that made it, the seed and the time. Choose a step to go there. Step 0 is the items before the first Apply.
 - **Hand edits** made in the arrange between two Applies become a step of their own, "hand edit", so going back loses nothing.
 - **An Apply made at an earlier step** ends the steps after it.

@@ -303,14 +303,26 @@ function S.reopen_last_apply(gid)
   return true
 end
 
+-- the number of selected items, in red at the right end of the row (his wish, 28 Dec 2026)
+local function selected_count(ctx)
+  local n = reaper.CountSelectedMediaItems(0)
+  local txt = n .. (n == 1 and ' item' or ' items')
+  local w = reaper.ImGui_CalcTextSize(ctx, txt)
+  reaper.ImGui_SameLine(ctx)
+  local avail = reaper.ImGui_GetContentRegionAvail(ctx)
+  if avail > w then reaper.ImGui_SetCursorPosX(ctx, reaper.ImGui_GetCursorPosX(ctx) + avail - w) end
+  reaper.ImGui_TextColored(ctx, 0xE05A5AFF, txt)
+  if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Selected items in the arrange view') end
+end
+
 -- the Steps row; busy = a stack is being previewed (then going to a step would mix with it)
 function S.draw_row(ctx, busy)
   reaper.ImGui_AlignTextToFramePadding(ctx)
-  if busy then reaper.ImGui_TextDisabled(ctx, 'Steps: Apply or Clear the stack first') return end
+  if busy then reaper.ImGui_TextDisabled(ctx, 'Steps: Apply or Clear the stack first'); selected_count(ctx) return end
   local gid, why = S.target()
   local info = gid and S.info(gid)
-  if why == 'mixed' then reaper.ImGui_TextDisabled(ctx, 'Steps: the selection holds items of several groups') return end
-  if not info then reaper.ImGui_TextDisabled(ctx, 'Steps: none (select items made by an Apply)') return end
+  if why == 'mixed' then reaper.ImGui_TextDisabled(ctx, 'Steps: the selection holds items of several groups'); selected_count(ctx) return end
+  if not info then reaper.ImGui_TextDisabled(ctx, 'Steps: none (select items made by an Apply)'); selected_count(ctx) return end
   reaper.ImGui_Text(ctx, 'Steps')
   reaper.ImGui_SameLine(ctx)
   if info.pos <= 1 then reaper.ImGui_BeginDisabled(ctx) end
@@ -323,13 +335,15 @@ function S.draw_row(ctx, busy)
   if info.pos >= info.n then reaper.ImGui_EndDisabled(ctx) end
   if reaper.ImGui_IsItemHovered(ctx, reaper.ImGui_HoveredFlags_AllowWhenDisabled()) then reaper.ImGui_SetTooltip(ctx, 'Forward one step') end
   reaper.ImGui_SameLine(ctx, nil, 3)
-  reaper.ImGui_SetNextItemWidth(ctx, -1)
+  -- as wide as its text (was the whole row; his wish, 28 Dec 2026); the list opens as wide as its lines
+  reaper.ImGui_SetNextItemWidth(ctx, reaper.ImGui_CalcTextSize(ctx, 'step 00 of 00') + reaper.ImGui_GetFrameHeight(ctx) + 12)
   if reaper.ImGui_BeginCombo(ctx, '##reastacksteps', string.format('step %d of %d', info.pos - 1, info.n - 1), reaper.ImGui_ComboFlags_HeightLarge()) then
     for i = info.n, 1, -1 do -- newest first
       if reaper.ImGui_Selectable(ctx, info.labels[i] .. '##reastackstep' .. i, i == info.pos) then S.go(gid, i) end
     end
     reaper.ImGui_EndCombo(ctx)
   end
+  selected_count(ctx)
 end
 
 return S
