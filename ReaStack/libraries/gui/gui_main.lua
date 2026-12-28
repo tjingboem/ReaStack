@@ -291,7 +291,10 @@ function item_modifiers_frame()
     local r, s = reaper.ImGui_InputText(ctx, 'Filter', modifier_filter, reaper.ImGui_InputTextFlags_AutoSelectAll())
     if s then modifier_filter = s end
     
-    local filter = reaper.ImGui_CreateTextFilter(modifier_filter)
+    -- [ReaStack] spaces alone are no search (28 Dec 2026): after Apply the cursor sits in Filter, and Space to play REAPER
+    -- typed a space there, which hid the groups
+    local filter_text = modifier_filter:match('^%s*(.-)%s*$') or ''
+    local filter = reaper.ImGui_CreateTextFilter(filter_text)
     local modifier_table = chunk_modifiers_by_tag(modifiers)
     
     
@@ -299,7 +302,7 @@ function item_modifiers_frame()
     push_listbox_theme()
     local cx, cy = get_cur()
     if reaper.ImGui_BeginListBox(ctx, '##Mods', -FLT_MIN, h - cy - w.pd_y) then
-      if modifier_filter == '' then
+      if filter_text == '' then
         --Draw tags
         for j = 1, #modifier_table do
           reaper.ImGui_PushID(ctx, j)
