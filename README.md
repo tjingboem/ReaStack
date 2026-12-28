@@ -58,6 +58,8 @@ https://forum.cockos.com/showthread.php?t=266975
   Length follows, Semitone steps; per Item (items stay) or Whole (the passage moves like tape).
 - Strum: chord notes one after another, Spread as % of a beat (follows tempo), Down/Up/Alternate/Random, Keep ends;
   presets and ReaCat curves; per Item or Whole; audio: items on several tracks that start together.
+- Retrograde: pitches in reverse order, rhythm stays, chords as wholes; Velocities too, Lengths too; per Item or
+  Whole; audio: take pitches.
 - Octave scatter: notes or items jump whole octaves at random (Chance, up to 3 octaves, direction), chords together;
   presets Even, Rising, Falling and ReaCat curves; per Item or over the Whole selection.
 - Split with modes: Even, Grid, Transients (audio), Notes (MIDI), Random (seed), per Item or over the Whole selection

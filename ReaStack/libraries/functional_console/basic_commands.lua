@@ -2510,3 +2510,97 @@ function strum_shape(whole, preset, pct, dir, keep, curve)
     end
   end
 end
+
+-- [ReaStack] Retrograde (28 Dec 2026): the pitches in reverse order while the rhythm stays (Reverse mirrors the time
+-- itself). The units are the onsets: a chord counts as one, and the chords move as wholes (a chord of three comes in the
+-- place of a single note: that place gets three notes, with the length and velocity of the note that was there).
+-- Velocities too / Lengths too: those go backwards with the pitches. Item: each MIDI item on its own. Whole: all
+-- selected items of a track as one line. Audio: the take pitches backwards over the items of a track (Velocities too =
+-- the take volume, Lengths too = the item lengths); audio items always use their track's selection.
+-- Command: rtg <whole 0|1> <velocities 0|1> <lengths 0|1>
+local RTG_TOL = 0.02
+local function rtg_groups(take) -- the onsets of one take: { t, notes = { {sp, ep, ch, p, v, sel, mute} sorted by pitch } }
+  local _, n = reaper.MIDI_CountEvts(take)
+  local all = {}
+  for k = 0, n - 1 do
+    local _, sel, mute, sp, ep, ch, p, v = reaper.MIDI_GetNote(take, k)
+    all[#all + 1] = { sp = sp, ep = ep, ch = ch, p = p, v = v, sel = sel, mute = mute, t = reaper.MIDI_GetProjTimeFromPPQPos(take, sp) }
+  end
+  table.sort(all, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.p < b.p end)
+  local groups, i = {}, 1
+  while i <= #all do
+    local g = { t = all[i].t, notes = {} }
+    local j = i
+    while j <= #all and all[j].t - all[i].t <= RTG_TOL do g.notes[#g.notes + 1] = all[j]; j = j + 1 end
+    groups[#groups + 1] = g
+    i = j
+  end
+  return groups
+end
+
+local function rtg_write(take, groups, new_sets, vel, len)
+  -- new_sets[i] = { notes of the group whose content comes here }; the timing of group i stays
+  local _, n = reaper.MIDI_CountEvts(take)
+  for k = n - 1, 0, -1 do reaper.MIDI_DeleteNote(take, k) end
+  for i, g in ipairs(groups) do
+    local src = new_sets[i]
+    for q, sn in ipairs(src) do
+      local own = g.notes[math.min(q, #g.notes)] -- the note that was at this place (or the last of the chord)
+      local sp, ep = own.sp, own.ep
+      if len then local d = sn.ep - sn.sp; ep = sp + math.max(1, d) end
+      local v = vel and sn.v or own.v
+      reaper.MIDI_InsertNote(take, own.sel, own.mute, sp, ep, own.ch, sn.p, v, true)
+    end
+  end
+  reaper.MIDI_Sort(take)
+end
+
+function retrograde_shape(whole, vel, len)
+  whole = (tonumber(whole) or 0) == 1
+  vel, len = (tonumber(vel) or 0) == 1, (tonumber(len) or 0) == 1
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local midi, audio = {}, {}
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt then midi[#midi + 1] = { take = mt, groups = rtg_groups(mt) }
+      elseif reaper.GetActiveTake(it) then audio[#audio + 1] = it end
+    end
+    if whole then
+      local line = {}
+      for _, m in ipairs(midi) do for _, g in ipairs(m.groups) do line[#line + 1] = g.notes end end
+      local k = #line
+      for _, m in ipairs(midi) do
+        local sets = {}
+        for i = 1, #m.groups do sets[i] = line[k]; k = k - 1 end
+        rtg_write(m.take, m.groups, sets, vel, len)
+      end
+    else
+      for _, m in ipairs(midi) do
+        local sets = {}
+        for i = 1, #m.groups do sets[i] = m.groups[#m.groups + 1 - i].notes end
+        rtg_write(m.take, m.groups, sets, vel, len)
+      end
+    end
+    if #audio >= 2 then
+      local ps, vs, ls = {}, {}, {}
+      for i, it in ipairs(audio) do
+        local tk = reaper.GetActiveTake(it)
+        ps[i] = reaper.GetMediaItemTakeInfo_Value(tk, 'D_PITCH')
+        vs[i] = reaper.GetMediaItemTakeInfo_Value(tk, 'D_VOL')
+        ls[i] = reaper.GetMediaItemInfo_Value(it, 'D_LENGTH')
+      end
+      local n = #audio
+      for i, it in ipairs(audio) do
+        local tk = reaper.GetActiveTake(it)
+        reaper.SetMediaItemTakeInfo_Value(tk, 'D_PITCH', ps[n + 1 - i])
+        if vel then reaper.SetMediaItemTakeInfo_Value(tk, 'D_VOL', vs[n + 1 - i]) end
+        if len then reaper.SetMediaItemInfo_Value(it, 'D_LENGTH', ls[n + 1 - i]) end
+      end
+    end
+  end
+end

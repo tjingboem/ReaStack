@@ -1457,3 +1457,35 @@ function StrumCtl.draw(c)
   if curve_row(ct, 4) then changed = true end
   return changed
 end
+
+-- [ReaStack] Retrograde (28 Dec 2026): the pitches backwards, the rhythm stays; Velocities too, Lengths too; per Item or
+-- Whole. Command "rtg", retrograde_shape() in basic_commands.lua.
+RetroCtl = {}
+
+function RetroCtl.new_control()
+  return { type = 'retrograde', label = 'Retrograde', iw = true, whole = false, vel = false, len = false }
+end
+
+function RetroCtl.reset(ct)
+  local whole = ct.whole
+  for k, v in pairs(RetroCtl.new_control()) do ct[k] = v end
+  ct.whole = whole
+end
+
+function RetroCtl.build(c)
+  local ct = c.control
+  return string.format('%s %d %d %d', c.cmd or 'rtg', ct.whole and 1 or 0, ct.vel and 1 or 0, ct.len and 1 or 0)
+end
+
+function RetroCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  rv, ct.vel = reaper.ImGui_Checkbox(ctx, 'Velocities too', ct.vel == true)
+  changed = changed or rv
+  reaper.ImGui_SameLine(ctx, 0, 16)
+  rv, ct.len = reaper.ImGui_Checkbox(ctx, 'Lengths too', ct.len == true)
+  changed = changed or rv
+  reaper.ImGui_TextDisabled(ctx, ct.whole and 'Backwards over the whole selection; rhythm stays'
+    or 'Backwards in each item; rhythm stays')
+  return changed
+end

@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -107,7 +107,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection.
 
@@ -171,6 +171,17 @@ Invert mirrors the pitches: what went up goes down, high becomes low. Invert twi
 - **Per Item** (I, dark green): the axis is found in each MIDI item, so each item is mirrored in its own range.
 - **Whole selection** (W, dark red): one axis for all selected items of a track.
 - Audio: the take pitch of the items is mirrored (items transposed 0, +3, +5, +7 become +7, +4, +2, 0 with Middle). Around a note mirrors around the original pitch. Audio items always use their track's selection.
+
+## Retrograde
+
+Retrograde plays the pitches in reverse order while the rhythm stays: the last pitch comes first, on the first note's time. Reverse (Time) mirrors the time itself; Retrograde keeps the rhythm and turns only the line around. Retrograde twice and the notes are back.
+
+- A chord counts as one: chords move as wholes. When a chord of three comes in the place of a single note, that place gets three notes, with the length and velocity of the note that was there.
+- **Velocities too**: the velocities go backwards with the pitches. Off: every place keeps its velocity (the dynamics stay, the melody turns).
+- **Lengths too**: the note lengths go backwards with the pitches. Off: every place keeps its length.
+- **Per Item** (I, dark green): each MIDI item is turned around on its own.
+- **Whole selection** (W, dark red): all selected items of a track are one line: the last pitch of the last item comes to the start of the first item.
+- Audio: the take pitches of the items go backwards over the items of a track (Velocities too = the take volume, Lengths too = the item lengths). Audio items always use their track's selection.
 
 ## Random pitch
 
@@ -495,6 +506,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 | Invert (A/M) | Mirrors the pitches around the middle, a note or the first note, per Item or over the Whole selection (chapter "Invert"). |
 | Octave scatter (A/M) | Notes or items jump whole octaves at random (Chance, up to 3 octaves, up and down or one way), with presets and curves, per Item or over the Whole selection (chapter "Octave scatter"). |
 | Random pitch (A/M) | A random pitch for each note or item within the Range, up and down or one way, with presets and curves, per Item or over the Whole selection (chapter "Random pitch"). |
+| Retrograde (A/M) | The pitches in reverse order while the rhythm stays (chords as wholes), velocities and lengths optional, per Item or over the Whole selection (chapter "Retrograde"). |
 | Transpose (A/M) | Pitch with presets (Flat, Ramp up, Ramp down) and curves, per Item or over the Whole selection (chapter "Transpose"). |
 
 ### Cut
