@@ -4,6 +4,7 @@ local modifier_stack = {}
 local focus_filter = true
 local auto_focus_filter = false
 local exec = false
+local group_keep_open -- [ReaStack] the group just opened; the others close
 local load_stack = false
 local has_js_API = reaper.APIExists('JS_ReaScriptAPI_Version')
 
@@ -21,7 +22,7 @@ function mod_context(mod)
         add_modifier_to_favourites(mod)
       end
     else
-      if reaper.ImGui_MenuItem(ctx, 'Remove from favourites') then
+      if reaper.ImGui_MenuItem(ctx, 'Delete from Favourites') then
         remove_modifier_from_favourites(mod)
       end
     end
@@ -78,6 +79,43 @@ function load_context()
   end
 end
 
+-- [ReaStack] saved stacks under Favourites (28 Dec 2026): click loads the stack (with its seed), right-click deletes the file
+function draw_saved_stacks()
+  if not saved_stacks then return false end
+  local proj, all = saved_stacks()
+  local load_exec = false
+  local function rows(list, title, key)
+    if #list == 0 then return end
+    reaper.ImGui_Dummy(ctx, 1, 2)
+    reaper.ImGui_TextDisabled(ctx, title)
+    for i, st in ipairs(list) do
+      reaper.ImGui_PushID(ctx, key .. i)
+      if reaper.ImGui_Selectable(ctx, st.name, false) then
+        local r, stack, stack_seed = read_saved_stack(st.path)
+        if r and stack then
+          if stack_seed then ext_set_seed(stack_seed) end
+          if #modifier_stack ~= 0 then unselect_all_items() end
+          ext_clear()
+          ext_reset()
+          modifier_stack = stack
+          load_exec = true
+        end
+      end
+      if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Click: load this stack (with its seed). Right-click: delete.\n' .. st.path) end
+      if reaper.ImGui_BeginPopupContextItem(ctx) then
+        if reaper.ImGui_MenuItem(ctx, 'Delete saved stack') then
+          if reaper.ShowMessageBox('Delete the saved stack "' .. st.name .. '"?', 'ReaStack', 4) == 6 then delete_saved_stack(st.path) end
+        end
+        reaper.ImGui_EndPopup(ctx)
+      end
+      reaper.ImGui_PopID(ctx)
+    end
+  end
+  rows(proj, 'Saved stacks: this project', 'p')
+  rows(all, 'Saved stacks: all projects', 'a')
+  return load_exec
+end
+
 local id = 0
 function draw_mods(mods, filter)
   local exec = false
@@ -103,6 +141,7 @@ function draw_mods(mods, filter)
         reaper.ImGui_Selectable(ctx, mod_label(mod), false, 0, aw - 44)
         reaper.ImGui_PopStyleColor(ctx, 2)
         mod_am_tooltip(mod)
+        mod_context(mod) -- [ReaStack] right-click on the name too (28 Dec 2026)
         r = false
         reaper.ImGui_SameLine(ctx, aw - 38)
         -- I and W the same size (his wish, 27 Dec 2026): both as wide as the W
@@ -185,7 +224,10 @@ function buttons()
     if reaper.ImGui_Button(ctx, 'Save') then
       local r, nm = reaper.GetUserInputs( "Enter name", "1", ',extrawidth=200', '')
       if r then
-        save_modifier_stack(modifier_stack, nm)
+        local _, in_project = save_modifier_stack(modifier_stack, nm)
+        if in_project == false then
+          reaper.ShowMessageBox('The project is not saved yet, so the stack went to the ReaStack folder (all projects).\nSave the project first to keep stacks with it.', 'ReaStack', 0)
+        end
         focus_filter = true
       end
     end
@@ -304,15 +346,22 @@ function item_modifiers_frame()
     if reaper.ImGui_BeginListBox(ctx, '##Mods', -FLT_MIN, h - cy - w.pd_y) then
       if filter_text == '' then
         --Draw tags
+        -- [ReaStack] one group open at a time (28 Dec 2026): opening one closes the others in the next frame
+        local opened_now
         for j = 1, #modifier_table do
           reaper.ImGui_PushID(ctx, j)
           local tag = modifier_table[j].tag
           local mods = modifier_table[j].mods
-          if reaper.ImGui_CollapsingHeader(ctx, tag, false) then
+          if group_keep_open and group_keep_open ~= tag then reaper.ImGui_SetNextItemOpen(ctx, false, reaper.ImGui_Cond_Always()) end
+          local open = reaper.ImGui_CollapsingHeader(ctx, tag, false)
+          if open and reaper.ImGui_IsItemToggledOpen(ctx) then opened_now = tag end
+          if open then
             exec = draw_mods(mods) or exec
+            if tag == 'Favourites' then exec = draw_saved_stacks() or exec end
           end
           reaper.ImGui_PopID(ctx)
         end
+        group_keep_open = opened_now
       else
         --Draw search query
         local mods = modifier_table.all -- [ReaStack] the group All (was [5])

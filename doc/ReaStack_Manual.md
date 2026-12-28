@@ -23,7 +23,7 @@ Needs: ReaImGui and the ReaTeam Extensions (imgui.lua), like the original. Gener
 | Part | What it does |
 |---|---|
 | Filter | Type to find a modifier by name; (A) or (M) can be typed too. F puts the cursor in the box. |
-| Favourites, Level, Pitch, Cut, Time, Selection, Specials, All | The modifiers in groups, by what they do. Click a header to open it, click a modifier to add it to the stack. Right-click a modifier for Favourite or Remove from favourites. |
+| Favourites, Level, Pitch, Cut, Time, Selection, Specials, All | The modifiers in groups, by what they do. Click a header to open it; the group that was open closes. Click a modifier (or its I or W) to add it to the stack. Right-click a modifier for Favourite or Delete from Favourites. Favourites also lists your saved stacks (chapter "Saving a stack"). |
 | Apply | Keeps the result and makes a step. |
 | Reset | Sets every modifier in the stack back to its default values. |
 | Clear | Takes the items back to how they were and empties the stack. |
@@ -86,8 +86,10 @@ ReaStack is one of the scripts of ReaSnap.
 
 ## Saving a stack
 
-- **Save** writes the stack with its seed to a .modstk file (in libraries/user_files/modifier_stacks by default).
+- **Save** writes the stack with its seed to a .modstk file in the folder ReaStack next to the project file, so the stacks travel with the project (on a USB stick, to another computer). While the project is not saved yet, the stack goes to libraries/user_files/modifier_stacks, for all projects, and ReaStack says so.
 - **Load** has Load from file and Load from clipboard.
+- **Saved stacks** are listed under Favourites, below the favourite modifiers, by name: first those of this project, then those for all projects. Click one to load it with its seed; right-click it to delete the file (REAPER asks first). Hover to see where the file is.
+- **Load from file** opens in the project's ReaStack folder.
 - **Copy** has three choices:
   - Copy as preset to clipboard: the stack as text, to paste in a message or load elsewhere.
   - Copy as command to clipboard: the stack in the command language (chapter "The Builder").

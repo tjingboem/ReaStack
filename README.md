@@ -60,6 +60,8 @@ https://forum.cockos.com/showthread.php?t=266975
   (the passage of a track); the old spl command stays for Beat Chopper and saved stacks.
 - Crossfade (audio): Length, Fade shape, presets Even, Rising, Falling and ReaCat curves; per Item (items that touch, or a gap up to the Length)
   or over the Whole selection (every next item, gaps closed).
+- Favourites: right-click Delete from Favourites (also on the name of I/W rows); saved stacks listed there (click
+  loads, right-click deletes); Save writes to <project>/ReaStack (portable), unsaved project: user_files; one group open at a time.
 - Stack headers: [item] / [whole] at the left, the name in bold in the middle; smaller slider handles, green for Item
   and red for Whole.
 - The list in groups by what a modifier does: Level, Pitch, Cut, Time, Selection, Specials (were Special, Basic, Selection).

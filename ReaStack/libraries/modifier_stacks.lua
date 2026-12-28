@@ -39,15 +39,31 @@ function strip_display_id_from_stack(stack)
   end
 end
 
+-- [ReaStack] a stack is saved in <project folder>/ReaStack (28 Dec 2026, his wish: it travels with the project on the USB
+-- stick). While the project is not saved yet, it goes to user_files/modifier_stacks (for all projects), as before.
+function project_stack_dir()
+  local _, fn = reaper.EnumProjects(-1)
+  if not fn or fn == '' then return nil end
+  local dir = fn:match('^(.*)[/\\]')
+  if not dir then return nil end
+  return dir .. '/ReaStack/'
+end
+
 function save_modifier_stack(stack, name)
   local stack_new = deepcopy(stack)
   strip_display_id_from_stack(stack_new)
-  
-  local full_path = stack_path .. name .. format
+  name = (name or ''):gsub('[/\\:]', '-')
+  if name == '' then name = 'stack' end
+  local dir = project_stack_dir()
+  if dir then reaper.RecursiveCreateDirectory(dir, 0) else dir = stack_path end
+  local full_path = dir .. name .. format
   local new_file = io.open(full_path, 'w')
+  if not new_file then reaper.ShowMessageBox('Could not write ' .. full_path, 'ReaStack', 0); return nil end
   local d = json.encode({stack = stack_new, seed = get_seed()}) -- [ReaStack] the seed goes with the stack (was: the stack alone)
   new_file:write(d)
   new_file:close()
+  if forget_saved_stacks then forget_saved_stacks() end
+  return full_path, dir ~= stack_path
 end
 
 function get_modifier_stacks()
@@ -90,7 +106,7 @@ function compile_modifier_stack(modifier_stack)
 end
 
 function load_modifier_stack()
-  local r, file_name = reaper.GetUserFileNameForRead(stack_path, "Load Modifier Stack", format)
+  local r, file_name = reaper.GetUserFileNameForRead(project_stack_dir() or stack_path, "Load Modifier Stack", format)
   if r then
     local stack = io.open(file_name, 'r')
     if not stack then
@@ -147,3 +163,48 @@ function generate_lua_script_from_stack(stack)
   end
 end
 
+
+-- [ReaStack] saved stacks under Favourites (28 Dec 2026): the .modstk files in user_files/modifier_stacks, by name.
+-- Read again once a second, so a stack just saved shows at once.
+local saved_cache, saved_time, saved_proj = nil, 0, nil
+local function stacks_in(dir)
+  local t = {}
+  if not dir then return t end
+  reaper.EnumerateFiles(dir, -1)
+  local i = 0
+  while true do
+    local f = reaper.EnumerateFiles(dir, i)
+    if not f then break end
+    if f:sub(-#format) == format then t[#t + 1] = { name = f:sub(1, -#format - 1), path = dir .. f } end
+    i = i + 1
+  end
+  table.sort(t, function(a, b) return a.name:lower() < b.name:lower() end)
+  return t
+end
+
+-- two lists: the stacks of this project (<project>/ReaStack) and those for all projects (user_files/modifier_stacks)
+function saved_stacks()
+  local now = reaper.time_precise()
+  local pdir = project_stack_dir()
+  if saved_cache and pdir == saved_proj and now - saved_time < 1 then return saved_cache.project, saved_cache.all end
+  saved_cache = { project = stacks_in(pdir), all = stacks_in(stack_path) }
+  saved_time, saved_proj = now, pdir
+  return saved_cache.project, saved_cache.all
+end
+
+function forget_saved_stacks() saved_cache = nil end
+
+function read_saved_stack(file_name) -- the stack and its seed from a .modstk file
+  local fh = io.open(file_name, 'r')
+  if not fh then return false end
+  local ok, st = pcall(json.decode, fh:read('*all'))
+  fh:close()
+  if not ok or type(st) ~= 'table' then return false end
+  if st.stack then return true, st.stack, st.seed end
+  return true, st
+end
+
+function delete_saved_stack(file_name)
+  os.remove(file_name)
+  saved_cache = nil
+end
