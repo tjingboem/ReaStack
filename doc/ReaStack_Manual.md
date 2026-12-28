@@ -8,7 +8,7 @@ ReaStack is tjingboem's copy of **Item Modifiers 0.4.4 by BirdBird** (GPL-3.0). 
 
 - **A/M labels.** Every modifier says whether it works on audio items (A) or on audio and MIDI items (A/M). Reverse got a MIDI version.
 - **Seed.** Everything random in the stack follows one seed number. The same stack with the same seed gives the same result.
-- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Crossfade", "Random source", "Pan" and "Normalize").
+- **Per Item or over the Whole selection.** Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Crossfade, Random source, Pan and Normalize can work on each item on its own or on all selected items together, with presets (fades, swell, ramps) and curves from ReaCat (chapters "Volume", "Transpose", "Humanize", "Quantize", "Swing", "Time warp", "Playrate", "Strum", "Take Offset", "Note length", "Invert", "Retrograde", "Row", "Snap to a scale", "Random pitch", "Octave scatter", "Split", "Thin out", "Mute", "Crossfade", "Random source", "Pan" and "Normalize").
 - **Steps.** Every Apply is kept as a step; Back, Forward and a list take the items back to any step (chapter "Steps").
 - **ReaSnap.** Launch, Close All, a number in the window title, and S on the Launcher row, which reopens the last Apply of the selected items.
 
@@ -111,7 +111,7 @@ Volume can be added in two ways. In the list, the row of Volume has two small bu
 - **I** (green) adds it **per Item**: each item gets the change on its own.
 - **W** (red) adds it over the **Whole selection**: all selected items of a track are treated as one passage, from the first start to the last end, and each item gets one value from where it lies in that passage (steps). Every track has its own passage.
 
-The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Crossfade, Random source, Pan, Normalize).
+The name itself does not add it: the choice between I and W is always made on purpose. The same goes for every modifier with I and W (Volume, Transpose, Humanize, Quantize, Swing, Time warp, Playrate, Strum, Take Offset, Note length, Invert, Retrograde, Row, Snap to a scale, Random pitch, Octave scatter, Split, Thin out, Mute, Crossfade, Random source, Pan, Normalize).
 
 In the stack, the header of a Volume per Item is dark green and says [item] at the left; a Volume over the Whole selection is dark red and says [whole]. The name of the modifier stands in the middle of every header. Right-click the header to switch between Per Item and Whole selection, or to Bypass it (chapter "Working with a stack").
 
@@ -454,6 +454,28 @@ Thin out deletes notes (MIDI) or items (audio) at random, so a passage gets hole
 - **Whole selection** (W, dark red): the course runs once over all selected items of a track.
 - Audio items always follow the course over their track's selection.
 
+## Mute
+
+Mute silences notes (MIDI) or items at random, by a Chance. Nothing is deleted: muted notes and items stay where they are, greyed, and can be unmuted by hand. The same seed mutes the same ones again; New picks others. A curve from ReaCat decides how the chance runs over the passage.
+
+- **Chance** (0 to 100%, 30 to start): how many notes or items are muted.
+- **MIDI**: **Notes** (the notes inside MIDI items are muted) or **Items** (whole MIDI items are muted, as audio items are).
+- **Keep first** (on): the first note (or chord) stays, per MIDI item with I, once per track with W; the first item of the track stays too.
+- **Chords together** (on): notes that start at the same time are muted together. Off: single notes of a chord can fall silent.
+
+| Preset | The chance over the passage |
+|---|---|
+| Even | The full Chance everywhere. |
+| Rising | From nothing muted at the start to the full Chance at the end. |
+| Falling | The full Chance at the start, nothing muted at the end. |
+| Curve | A curve from ReaCat times the Chance. |
+
+- **Per Item** (I, dark green): the course runs over each MIDI item.
+- **Whole selection** (W, dark red): the course runs once over all selected items of a track.
+- Audio items, and MIDI items with MIDI set to Items, always follow the course over their track's selection.
+
+The difference with Thin out: Thin out deletes, Mute keeps everything in place, so you can see what fell silent.
+
 ## Crossfade
 
 Crossfade lets audio items that follow each other on a track fade into each other. The length follows the tempo of the project: it is measured in beats, so at a slower tempo the crossfade gets longer. The overlap gets a fade-out on the first item and a fade-in on the next. Where items already overlap by more than the Length, the whole overlap becomes the crossfade.
@@ -570,7 +592,7 @@ A modifier says (A) when it works on audio items only and (A/M) when it works on
 |---|---|
 | Channel mode (A) | Swap, Mono, Left only, Right only or the Polarity flipped, on all items, every second, every Nth or at random; Ping-pong (chapter "Channel mode"). |
 | Crossfade (A) | Lets items fade into each other: Length in % of a beat or as a note value, Place (after, before, centered), Fade shape, presets and curves; items that touch, or a gap up to the Length; the course per track (Item) or over the Whole selection (chapter "Crossfade"). |
-| Mute (A/M) | Mutes the selected items. |
+| Mute (A/M) | Mutes notes or items by Chance (the seed), with presets and curves, per Item or over the Whole selection (chapter "Mute"). |
 | Normalize (A/M) | Peak or RMS to a target, per Item or over the Whole selection (chapter "Normalize"). |
 | Pan (A/M) | Places between left and right with presets (Flat, sweeps, Alternate, Random) and curves, per Item or over the Whole selection (chapter "Pan"). |
 | Volume (A/M) | Level, fades, swell, ramps and curves, per Item or over the Whole selection (chapter "Volume"). |

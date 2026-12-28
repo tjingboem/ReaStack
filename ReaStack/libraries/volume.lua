@@ -157,7 +157,7 @@ local function preview_fn(ct)
       return m(v[i + 1] + (v[i + 2] - v[i + 1]) * (f - i)) end end end
     return nil
   end
-  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
+  if ct.type == 'crossfade' or ct.type == 'randpitch' or ct.type == 'octscatter' or ct.type == 'thinout' or ct.type == 'mutechance' or ct.type == 'strum' or ct.type == 'snapscale' then -- the crossfade length / the range over the passage
     local p = num(ct.preset, 1)
     if p == 1 then return function() return 1 end end
     if p == 2 then return function(x) return x end end
@@ -1281,6 +1281,66 @@ function ThinOutCtl.draw(c)
   changed = changed or rv
   local hint = (ct.preset == 2) and 'Sparser towards the end' or (ct.preset == 3) and 'Sparse at the start, full at the end'
             or 'Deletes notes or items; new seed: other holes'
+  reaper.ImGui_TextDisabled(ctx, hint)
+  if curve_row(ct, 4) then changed = true end
+  return changed
+end
+
+-- [ReaStack] Mute by chance (28 Dec 2026, his choice: the curve is the chance): Even, Rising, Falling, Curve; Chance,
+-- Keep first, Chords together, MIDI (Notes / Items); per Item or Whole. Command "mtc", mute_chance() in basic_commands.lua.
+MuteCtl = {}
+
+function MuteCtl.new_control()
+  return { type = 'mutechance', label = 'Mute', iw = true, whole = false, preset = 1, chance = 30, keep = true, chords = true, midi = 1, curve = nil, curve_name = nil }
+end
+
+function MuteCtl.reset(ct)
+  local whole, curve, name = ct.whole, ct.curve, ct.curve_name
+  for k, v in pairs(MuteCtl.new_control()) do ct[k] = v end
+  ct.whole, ct.curve, ct.curve_name = whole, curve, name
+end
+
+function MuteCtl.build(c)
+  local ct = c.control
+  local curve = (ct.curve and ct.curve ~= '') and ct.curve or 'n'
+  return string.format('mtc %d %d %d %d %d %d %s', ct.whole and 1 or 0, num(ct.preset, 1), math.floor(num(ct.chance, 30)),
+    (ct.keep == false) and 0 or 1, (ct.chords == false) and 0 or 1, num(ct.midi, 1), curve)
+end
+
+function MuteCtl.draw(c)
+  local ct = c.control
+  local changed, rv = false, false
+  ct.preset = num(ct.preset, 1)
+  local names = { 'Even', 'Rising', 'Falling', 'Curve' }
+  local function name(i) return (i == 4 and ct.curve_name) and ('Curve: ' .. ct.curve_name) or names[i] end
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'Preset', name(ct.preset) or 'Even') then
+    for i = 1, #names do
+      if i ~= 4 or ct.curve then
+        if reaper.ImGui_Selectable(ctx, name(i), i == ct.preset) then
+          if ct.preset ~= i then ct.preset = i; changed = true end
+        end
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  local ch = math.floor(num(ct.chance, 30))
+  rv, ch = reaper.ImGui_SliderInt(ctx, 'Chance (%)', ch, 0, 100, '%d%%')
+  if rv then ct.chance = ch; changed = true end
+  local modes = { 'Notes', 'Items' }
+  reaper.ImGui_SetNextItemWidth(ctx, 180)
+  if reaper.ImGui_BeginCombo(ctx, 'MIDI', modes[num(ct.midi, 1)] or modes[1]) then
+    for i = 1, 2 do if reaper.ImGui_Selectable(ctx, modes[i], i == num(ct.midi, 1)) then ct.midi = i; changed = true end end
+    reaper.ImGui_EndCombo(ctx)
+  end
+  if reaper.ImGui_IsItemHovered(ctx) then reaper.ImGui_SetTooltip(ctx, 'Notes: notes inside MIDI items are muted\nItems: whole MIDI items are muted, as audio items are') end
+  rv, ct.keep = reaper.ImGui_Checkbox(ctx, 'Keep first', ct.keep ~= false)
+  changed = changed or rv
+  reaper.ImGui_SameLine(ctx, 0, 16)
+  rv, ct.chords = reaper.ImGui_Checkbox(ctx, 'Chords together', ct.chords ~= false)
+  changed = changed or rv
+  local hint = (ct.preset == 2) and 'More muted towards the end' or (ct.preset == 3) and 'More muted at the start'
+            or 'Mutes notes or items; new seed: others'
   reaper.ImGui_TextDisabled(ctx, hint)
   if curve_row(ct, 4) then changed = true end
   return changed

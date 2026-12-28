@@ -2945,3 +2945,72 @@ function crossfade_beat(whole, preset, unit, pct, note, place, fshape, curve)
     end
   end
 end
+
+-- [ReaStack] Mute by chance (28 Dec 2026, his idea of 26 Dec: a ReaCat shape decides which items are muted; his choice:
+-- the curve is the chance, the seed picks). Like Thin out, but nothing is deleted: muted notes and items stay visible.
+-- Presets: 1 Even, 2 Rising, 3 Falling, 4 Curve (the curve times the Chance). Keep first: the first note or item is never
+-- muted. Chords together: notes that start together are muted together. MIDI: 1 the notes inside (muted notes),
+-- 2 the MIDI items themselves. Item: the course over each MIDI item (notes); Whole: over all selected items of a track.
+-- Audio items (and MIDI items in mode 2) always follow the course over their track's selection.
+-- Command: mtc <whole 0|1> <preset> <chance 0-100> <keep 0|1> <chords 0|1> <midi 1|2> <curve>
+function mute_chance(whole, preset, chance, keep, chords, midi, curve)
+  whole = (tonumber(whole) or 0) == 1
+  preset = math.floor(tonumber(preset) or 1)
+  chance = math.max(0, math.min(100, tonumber(chance) or 30)) / 100
+  keep, chords = (tonumber(keep) or 1) == 1, (tonumber(chords) or 1) == 1
+  local notes_mode = math.floor(tonumber(midi) or 1) ~= 2
+  local fn = (preset == 1) and function() return 1 end or (preset == 2) and function(x) return x end
+          or (preset == 3) and function(x) return 1 - x end or (preset == 4) and vol_shape_fn(8, curve) or nil
+  if not fn or chance <= 0 then return end
+  local function amt(x) return math.max(0, math.min(1, fn(math.max(0, math.min(1, x))) or 0)) end
+  local items = get_selected_items()
+  if #items == 0 then return end
+  local order, by = vol_items_by_track(items)
+  for _, tr in ipairs(order) do
+    local its = by[tr]
+    table.sort(its, function(a, b) return reaper.GetMediaItemInfo_Value(a, 'D_POSITION') < reaper.GetMediaItemInfo_Value(b, 'D_POSITION') end)
+    local s, e = vol_span(its)
+    local span = math.max(e - s, 1e-9)
+    local whole_items, first_midi_done = {}, false
+    for _, it in ipairs(its) do
+      local mt = midi_take(it)
+      if mt and notes_mode then
+        local p = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+        local l = math.max(reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), 1e-9)
+        local _, n = reaper.MIDI_CountEvts(mt)
+        local notes = {}
+        for k = 0, n - 1 do
+          local _, _, muted, sp, _, _, pitch = reaper.MIDI_GetNote(mt, k)
+          notes[#notes + 1] = { k = k, sp = sp, p = pitch, m = muted }
+        end
+        table.sort(notes, function(a, b) if a.sp ~= b.sp then return a.sp < b.sp end return a.p < b.p end)
+        local first_sp = notes[1] and notes[1].sp
+        local protect = keep and (not whole or not first_midi_done)
+        if notes[1] then first_midi_done = true end
+        local last_sp, last_d = nil, nil
+        for _, nt in ipairs(notes) do
+          local d
+          if chords and last_sp == nt.sp then d = last_d
+          else
+            local t = reaper.MIDI_GetProjTimeFromPPQPos(mt, nt.sp)
+            local x = whole and (t - s) / span or (t - p) / l
+            d = math.random() < chance * amt(x)
+          end
+          last_sp, last_d = nt.sp, d
+          if d and not nt.m and not (protect and nt.sp == first_sp) then
+            reaper.MIDI_SetNote(mt, nt.k, nil, true, nil, nil, nil, nil, nil, true)
+          end
+        end
+        reaper.MIDI_Sort(mt)
+      elseif reaper.GetActiveTake(it) then
+        whole_items[#whole_items + 1] = it
+      end
+    end
+    for i, it in ipairs(whole_items) do
+      local x = (reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - s) / span
+      local d = math.random() < chance * amt(x)
+      if d and not (keep and i == 1) then reaper.SetMediaItemInfo_Value(it, 'B_MUTE', 1) end
+    end
+  end
+  reaper.UpdateArrange()
+end

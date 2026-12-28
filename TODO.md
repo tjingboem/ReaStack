@@ -87,6 +87,7 @@ His answers (26 Dec 2026):
   In the list: a green I and a red W at the right of an I/W row; click on the name = Item; right-click a stack header switches.
 - Mute: no extra button to go through muted items; instead a ReaCat shape decides which items are muted (his idea, 26 Dec).
   To decide in the one-by-one review: curve above a threshold = muted, or the curve as the chance (follows the seed).
+  28 Dec: his choice = the curve as the chance. BUILT (MuteCtl, mute_chance / command mtc; Level group, A/M; MIDI Notes or Items); tested by script (seed repeat, other seed, Rising/Falling Item and Whole, keep, chords on/off, Items mode, chance 0), screenshot. Old m stays for saved stacks.
 
 | Action | Item | Whole | Controls |
 |---|---|---|---|
